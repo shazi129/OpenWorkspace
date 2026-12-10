@@ -28,7 +28,11 @@ if (!activeModule) {
 let MarkdownContent: Awaited<ReturnType<typeof render>>["Content"] | undefined;
 let articleHeadings: MarkdownHeading[] = [];
 let showArticleToc = false;
-let pageTitle = route.label;
+let pageTitle = route.kind === "html" && route.slug === "" && route.label === "index"
+  ? activeModule.title
+  : route.label;
+const allowIndexTopNavigation =
+  activeModule.allowIndexTopNavigation && route.slug === activeModule.indexSlug;
 
 if (route.kind === "markdown") {
   if (!route.entryId) throw new Error(`Markdown 缺少 entryId：${route.relativePath}`);
@@ -70,7 +74,7 @@ if (route.kind === "markdown") {
         class="html-tool-frame"
         src={route.rawUrl}
         title={pageTitle}
-        sandbox="allow-scripts allow-forms allow-downloads allow-same-origin"
+        sandbox={`allow-scripts allow-forms allow-downloads allow-same-origin${allowIndexTopNavigation ? " allow-top-navigation-by-user-activation" : ""}`}
       />
     )
   }

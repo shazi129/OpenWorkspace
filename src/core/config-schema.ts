@@ -40,6 +40,7 @@ export const moduleConfigSchema = z
     contentDir: relativePathSchema.default("./content"),
     showDirectoryTree: z.boolean().default(false),
     index: z.union([relativePathSchema, generatedIndexSchema]).optional(),
+    allowIndexTopNavigation: z.boolean().optional(),
     runtime: z.enum(["static", "client", "server"]).default("static"),
     serverEntry: relativePathSchema.optional(),
   })

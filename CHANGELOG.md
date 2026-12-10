@@ -8,6 +8,8 @@
 
 ### Added
 
+- 自定义 HTML 首页支持设置 `allowIndexTopNavigation`，供读者点击链接在当前标签页打开站外主页。
+
 - 新增 `scripts/install.sh`，在 Linux 下通过 fnm 安装 `.nvmrc` 指定的 Node.js 版本及项目依赖。
 - 建立 Codex 与 CodeBuddy 共用的工程知识库、薄适配入口、spec 和 ADR 目录。
 - 增加 `npm run context`，用于输出工程快速上下文、当前工作区状态和最近提交。

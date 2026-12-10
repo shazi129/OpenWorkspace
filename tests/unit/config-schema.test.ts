@@ -16,6 +16,17 @@ describe("配置校验", () => {
       showDirectoryTree: false,
     });
     expect(config.index).toBeUndefined();
+    expect(config.allowIndexTopNavigation).toBeFalsy();
+  });
+
+  it("支持按需开启 HTML 首页的用户点击跳转", () => {
+    const config = parseModuleConfig({
+      id: "profile",
+      title: "作者",
+      index: "./index.html",
+      allowIndexTopNavigation: true,
+    });
+    expect(config.allowIndexTopNavigation).toBe(true);
   });
 
   it("支持生成式模块首页及分页大小", () => {
