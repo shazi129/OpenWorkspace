@@ -53,7 +53,7 @@ describe("配置校验", () => {
         index: { type: "generated" },
       }),
     ).toMatchObject({
-      index: { type: "generated", pageSize: 20 },
+      index: { type: "list", pageSize: 20 },
     });
 
     expect(() =>

@@ -1,4 +1,4 @@
-import type { GlobalConfig, ModuleConfig } from "./config-schema";
+import type { GeneratedIndexConfig, GlobalConfig, ModuleConfig } from "./config-schema";
 
 export type ContentKind = "markdown" | "html";
 
@@ -33,7 +33,7 @@ export interface ContentTreeNode {
   slug: string;
 }
 
-export interface ModuleManifest extends ModuleConfig {
+export interface ModuleManifest extends Omit<ModuleConfig, "index"> {
   excludedPaths: string[];
   absoluteContentDir: string;
   absoluteModuleDir: string;
@@ -41,8 +41,7 @@ export interface ModuleManifest extends ModuleConfig {
   contentIndex: ContentIndexEntry[];
   href: string;
   iconUrl: string;
-  indexMode: "content" | "generated";
-  indexPageSize: number;
+  index: { type: "file"; absolutePath: string } | GeneratedIndexConfig;
   indexSlug: string;
   tree: ContentTreeNode[];
 }
@@ -54,8 +53,6 @@ export interface SiteManifest extends GlobalConfig {
 export interface ContentRouteProps {
   entryId?: string;
   href: string;
-  indexEntries?: ContentIndexEntry[];
-  indexPageSize?: number;
   kind: ContentKind | "generated-index";
   label: string;
   moduleId: string;

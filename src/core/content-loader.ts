@@ -11,6 +11,7 @@ import {
 } from "./content-metadata";
 import { resolveWorkspaceRoot } from "./openworkspace-config.mjs";
 import {
+  DEFAULT_LIST_INDEX,
   parseGlobalConfig,
   parseModuleConfig,
   type ModuleConfig,
@@ -225,23 +226,12 @@ function buildModuleIndexFile(
   };
 }
 
-export function newestContentFirst(files: readonly ContentFile[]): ContentFile[] {
-  return [...files].sort((left, right) =>
-    Date.parse(right.createTime) - Date.parse(left.createTime) ||
-    collator.compare(left.title, right.title),
-  );
+function newestContentFirst(left: ContentFile, right: ContentFile): number {
+  return Date.parse(right.createTime) - Date.parse(left.createTime) || collator.compare(left.title, right.title);
 }
 
-export function buildContentIndex(
-  contentFiles: readonly ContentFile[],
-): ContentIndexEntry[] {
-  return newestContentFirst(contentFiles).map(({ createTime, href, kind, tags, title }) => ({
-    create: createTime,
-    href,
-    kind,
-    tags,
-    title,
-  }));
+function toIndexEntry({ createTime, href, kind, tags, title }: ContentFile): ContentIndexEntry {
+  return { create: createTime, href, kind, tags, title };
 }
 
 function earliestCreateTime(nodes: ContentTreeNode[]): string | undefined {
@@ -345,33 +335,17 @@ export function buildContentTree(
   return buildTree(contentRoot, moduleId, contentRoot, excludedPaths, contentByPath);
 }
 
-function validateModulePaths(
-  moduleDir: string,
-  config: ModuleConfig,
-): {
-  contentDir: string;
-  excludedPaths: string[];
-  iconPath: string;
-  indexMode: "content" | "generated";
-  indexPageSize: number;
-  indexPath?: string;
-} {
+function validateModulePaths(moduleDir: string, config: ModuleConfig) {
   const contentDir = resolveInside(moduleDir, config.contentDir, "contentDir");
   const excludedPaths = config.exclude.map((entry) =>
     resolveInside(contentDir, entry, "exclude"),
   );
   const iconPath = resolveInside(moduleDir, config.icon, "icon");
-  const configuredIndex = config.index;
-  const conventionalIndexPath = resolveInside(moduleDir, "index.md", "index");
-  const generatedIndex =
-    typeof configuredIndex === "object" ||
-    (configuredIndex === undefined && !existsSync(conventionalIndexPath));
-  const indexPath = generatedIndex
-    ? undefined
-    : resolveInside(moduleDir, configuredIndex ?? "index.md", "index");
-  const indexMode = generatedIndex ? "generated" : "content";
-  const indexPageSize =
-    typeof configuredIndex === "object" ? configuredIndex.pageSize : 20;
+  const configuredIndex = config.index ?? (existsSync(path.join(moduleDir, "index.md")) ? "index.md" : DEFAULT_LIST_INDEX);
+  const index: ModuleManifest["index"] = typeof configuredIndex === "string"
+    ? { type: "file", absolutePath: resolveInside(moduleDir, configuredIndex, "index") }
+    : configuredIndex;
+  const indexPath = index.type === "file" ? index.absolutePath : undefined;
 
   for (const [label, target] of [
     ["icon", iconPath],
@@ -409,7 +383,7 @@ function validateModulePaths(
     }
   }
 
-  return { contentDir, excludedPaths, iconPath, indexMode, indexPageSize, indexPath };
+  return { contentDir, excludedPaths, iconPath, index };
 }
 
 function loadModule(
@@ -429,21 +403,15 @@ function loadModule(
   // 仍属于可通过 URL 访问的公开静态内容。
   if (!config.publish || config.access !== "public") return undefined;
 
-  const {
-    contentDir,
-    excludedPaths,
-    iconPath,
-    indexMode,
-    indexPageSize,
-    indexPath,
-  } = validateModulePaths(moduleDir, config);
+  const { contentDir, excludedPaths, iconPath, index } = validateModulePaths(moduleDir, config);
+  const indexPath = index.type === "file" ? index.absolutePath : undefined;
   const scannedContentFiles = buildContentFiles(
     config.id,
     moduleDir,
     contentDir,
     modulesRoot,
     excludedPaths,
-  );
+  ).sort(newestContentFirst);
   const contentIndexFile = indexPath
     ? scannedContentFiles.find(
         (file) => path.resolve(file.absolutePath) === path.resolve(indexPath),
@@ -468,7 +436,6 @@ function loadModule(
   }
 
   const iconRelativePath = toPosix(path.relative(moduleDir, iconPath));
-  const contentIndex = buildContentIndex(scannedContentFiles);
 
   return {
     ...config,
@@ -476,11 +443,10 @@ function loadModule(
     absoluteModuleDir: moduleDir,
     excludedPaths,
     contentFiles,
-    contentIndex,
+    contentIndex: scannedContentFiles.map(toIndexEntry),
     href: indexFile?.href ?? contentHref(config.id, ""),
     iconUrl: rawAssetUrl(config.id, iconRelativePath),
-    indexMode,
-    indexPageSize,
+    index,
     indexSlug: indexFile?.slug ?? "",
     tree: buildContentTree(contentDir, config.id, scannedContentFiles, excludedPaths),
   };
@@ -540,14 +506,12 @@ export function getContentRoutePaths(workspaceRoot = WORKSPACE_ROOT) {
       } satisfies ContentRouteProps,
     }));
 
-    return module.indexMode === "generated"
+    return module.index.type !== "file"
       ? [
           {
             params: { module: module.id, slug: undefined },
             props: {
               href: module.href,
-              indexEntries: module.contentIndex,
-              indexPageSize: module.indexPageSize,
               kind: "generated-index",
               label: module.title,
               moduleId: module.id,

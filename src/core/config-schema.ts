@@ -13,10 +13,12 @@ const excludedPathSchema = relativePathSchema
     return !parts.includes("..") && parts.some((part) => part !== "" && part !== ".");
   }, "exclude 必须指向 contentDir 内的文件或子目录");
 
+export const DEFAULT_LIST_INDEX = { type: "list", pageSize: 20 } as const;
+
 const generatedIndexSchema = z
   .object({
-    type: z.enum(["generated", "feed"]),
-    pageSize: z.number().int().min(1).max(100).default(20),
+    type: z.enum(["list", "feed", "generated"]).transform(type => type === "generated" ? "list" : type),
+    pageSize: z.number().int().min(1).max(100).default(DEFAULT_LIST_INDEX.pageSize),
   })
   .strict();
 
@@ -73,6 +75,7 @@ export const moduleConfigSchema = z
 
 export type GlobalConfig = z.infer<typeof globalConfigSchema>;
 export type ModuleConfig = z.infer<typeof moduleConfigSchema>;
+export type GeneratedIndexConfig = z.infer<typeof generatedIndexSchema>;
 
 export function parseGlobalConfig(input: unknown): GlobalConfig {
   return globalConfigSchema.parse(input);

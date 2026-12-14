@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { getFeedBatches, getFeedFragmentPaths } from "../../src/core/module-feed";
+import { getFeedBatch, getFeedFragmentPaths } from "../../src/core/module-feed";
 import {
   buildContentTree,
   getContentIndexRoutePaths,
@@ -81,7 +81,7 @@ describe("内容目录树", () => {
 
 describe("模块首页", () => {
   function createModule(
-    index?: string | { type: "generated" | "feed"; pageSize?: number },
+    index?: string | { type: "list" | "feed" | "generated"; pageSize?: number },
   ): string {
     const root = createContentRoot();
     createFile(
@@ -108,6 +108,7 @@ describe("模块首页", () => {
     createFile(root, "modules/articles/content/文章.md");
 
     const module = loadSiteManifest(root).modules[0];
+    expect(module.index.type).toBe("file");
     expect(module.href).toBe("/articles/");
     expect(module.indexSlug).toBe("");
     expect(module.tree).toEqual([
@@ -127,8 +128,7 @@ describe("模块首页", () => {
     const module = loadSiteManifest(root).modules[0];
     expect(module).toMatchObject({
       href: "/articles/",
-      indexMode: "generated",
-      indexPageSize: 20,
+      index: { type: "list", pageSize: 20 },
       indexSlug: "",
     });
     expect(module.contentIndex).toEqual([
@@ -156,14 +156,13 @@ describe("模块首页", () => {
     ]);
   });
 
-  it("显式 generated 配置可以覆盖已有 index.md 并调整分页", () => {
-    const root = createModule({ type: "generated", pageSize: 5 });
+  it.each(["list", "generated"] as const)("%s 配置可覆盖根 index.md 并指定列表页大小", (type) => {
+    const root = createModule({ type, pageSize: 5 });
     createFile(root, "modules/articles/index.md");
     createFile(root, "modules/articles/content/文章.md");
 
     expect(loadSiteManifest(root).modules[0]).toMatchObject({
-      indexMode: "generated",
-      indexPageSize: 5,
+      index: { type: "list", pageSize: 5 },
     });
   });
 
@@ -188,14 +187,17 @@ describe("模块首页", () => {
     createFile(root, dir + "/config.json", JSON.stringify({
       id: "articles", title: "动态", index: { type: "feed", pageSize: 2 }, exclude: ["草稿"],
     }));
-    for (const [name, day] of [["A", 3], ["B", 3], ["C", 1], ["草稿/草稿", 9]] as const) {
+    for (const [name, day] of [["A", 1], ["B", 3], ["C", 3], ["草稿/草稿", 9]] as const) {
       createFile(root, `${dir}/content/${name}.md`, `---\ncreate: 2026-12-0${day}\n---\n${name}`);
     }
     const [module] = loadSiteManifest(root).modules;
-    const [first, last] = getFeedBatches(module);
-    expect(first.files.map(file => file.title)).toEqual(["A", "B"]);
+    expect(module.index).toEqual({ type: "feed", pageSize: 2 });
+    expect(module.contentIndex.map(entry => entry.href)).toEqual(module.contentFiles.map(file => file.href));
+    const first = getFeedBatch(module, 2);
+    const last = getFeedBatch(module, 2, 2);
+    expect(first.files.map(file => file.title)).toEqual(["B", "C"]);
     expect(first.next).toBe("/openworkspace-feed/articles/2/");
-    expect(last.files.map(file => file.title)).toEqual(["C"]);
+    expect(last.files.map(file => file.title)).toEqual(["A"]);
     expect(last.next).toBeUndefined();
     expect(getFeedFragmentPaths(root)).toEqual([
       { params: { module: "articles", batch: "latest" }, props: { files: first.files.slice(0, 1) } },

@@ -15,7 +15,7 @@
 1. 模块 `index` 为字符串时，继续使用相对于模块目录的 Markdown 或 HTML 首页。
 2. 模块未配置 `index` 且根目录存在 `index.md` 时，继续使用该文件。
 3. 模块未配置 `index` 且根目录不存在 `index.md` 时，在模块根 URL 自动生成索引首页。
-4. `index: { "type": "generated", "pageSize": 20 }` 强制使用自动首页；`pageSize` 默认为 `20`，范围是 `1` 到 `100`。
+4. `index: { "type": "list", "pageSize": 20 }` 显式选择搜索分页列表，即使存在根 `index.md` 也生效。旧配置 `type: "generated"` 按 `list` 处理。`list` 和 `feed` 的 `pageSize` 默认均为 `20`，范围为 `1` 到 `100`。
 5. 自动首页只写入 `<distRoot>/`，不能在工作区中创建或覆盖源文件。
 6. 每个公开发布模块在 `/openworkspace-index/<module>.json` 生成索引；记录包含 `title`、`href`、`kind`、`create` 和 `tags`，不包含正文。
 7. `publish: false`、`authenticated` 和 `allowlist` 模块不生成页面或索引；`private: true` 仍属于公开发布内容。

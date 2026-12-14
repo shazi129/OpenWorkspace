@@ -5,7 +5,7 @@ import ArticleToc from "../../components/ArticleToc.astro";
 import GeneratedModuleIndex from "../../components/GeneratedModuleIndex.astro";
 import FeedIndex from "../../components/FeedIndex.astro";
 import FeedBody from "../../components/FeedBody.astro";
-import { getFeedBatches } from "../../core/module-feed";
+import { getFeedBatch } from "../../core/module-feed";
 import {
   getContentRoutePaths,
   loadSiteManifest,
@@ -37,7 +37,7 @@ let pageTitle = route.kind === "html" && route.slug === "" && route.label === "i
   : route.label;
 const allowIndexTopNavigation =
   activeModule.allowIndexTopNavigation && route.slug === activeModule.indexSlug;
-const isFeed = typeof activeModule.index === "object" && activeModule.index.type === "feed";
+const homeIndex = route.kind === "generated-index" ? activeModule.index : undefined;
 const Layout = route.kind === "html" && activeModule.htmlLayout === "standalone" &&
   route.slug !== activeModule.indexSlug ? StandaloneLayout : WorkspaceLayout;
 
@@ -63,19 +63,19 @@ if (route.kind === "markdown") {
   pageTitle={pageTitle}
 >
   {
-    route.kind === "generated-index" && isFeed ? (
-      <FeedIndex title={activeModule.title} batch={getFeedBatches(activeModule)[0]} />
-    ) : route.kind === "generated-index" ? (
+    homeIndex?.type === "feed" ? (
+      <FeedIndex title={activeModule.title} batch={getFeedBatch(activeModule, homeIndex.pageSize)} />
+    ) : homeIndex?.type === "list" ? (
       <GeneratedModuleIndex
-        entries={route.indexEntries ?? []}
+        entries={activeModule.contentIndex}
         moduleTitle={activeModule.title}
-        pageSize={route.indexPageSize ?? 20}
+        pageSize={homeIndex.pageSize}
       />
     ) : MarkdownContent ? (
       <div class:list={["markdown-page", { "has-article-toc": showArticleToc }]}>
         {showArticleToc && <ArticleToc headings={articleHeadings} />}
         <article class="markdown-content">
-          {isFeed && route.entryId
+          {activeModule.index.type === "feed" && route.entryId
             ? <FeedBody entryId={route.entryId}><MarkdownContent /></FeedBody>
             : <MarkdownContent />}
         </article>

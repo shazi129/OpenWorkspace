@@ -1,4 +1,4 @@
-import { loadSiteManifest, newestContentFirst } from "./content-loader";
+import { loadSiteManifest } from "./content-loader";
 import type { ContentFile, ModuleManifest } from "./types";
 
 export interface FeedBatch {
@@ -6,24 +6,24 @@ export interface FeedBatch {
   next?: string;
 }
 
-export function getFeedBatches(module: ModuleManifest): FeedBatch[] {
-  const ordered = newestContentFirst(module.contentFiles);
-  const size = module.indexPageSize;
-  const count = Math.max(1, Math.ceil(ordered.length / size));
-  return Array.from({ length: count }, (_, index) => ({
-    files: ordered.slice(index * size, (index + 1) * size),
-    next: index + 1 < count ? `/openworkspace-feed/${module.id}/${index + 2}/` : undefined,
-  }));
+export function getFeedBatch(module: ModuleManifest, pageSize: number, page = 1): FeedBatch {
+  const end = page * pageSize;
+  return {
+    files: module.contentFiles.slice(end - pageSize, end),
+    next: end < module.contentFiles.length ? `/openworkspace-feed/${module.id}/${page + 1}/` : undefined,
+  };
 }
 
 export function getFeedFragmentPaths(workspaceRoot?: string) {
   return loadSiteManifest(workspaceRoot).modules.flatMap((module) => {
-    if (typeof module.index !== "object" || module.index.type !== "feed") return [];
-    const [first, ...rest] = getFeedBatches(module);
+    if (module.index.type !== "feed") return [];
+    const { pageSize } = module.index;
+    const pages = Math.ceil(module.contentFiles.length / pageSize);
     return [
-      { params: { module: module.id, batch: "latest" }, props: { files: first.files.slice(0, 1) } },
-      ...rest.map((props, i) => ({
-        params: { module: module.id, batch: String(i + 2) }, props,
+      { params: { module: module.id, batch: "latest" }, props: { files: module.contentFiles.slice(0, 1) } },
+      ...Array.from({ length: Math.max(0, pages - 1) }, (_, i) => ({
+        params: { module: module.id, batch: String(i + 2) },
+        props: getFeedBatch(module, pageSize, i + 2),
       })),
     ];
   });
