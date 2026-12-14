@@ -34,6 +34,7 @@ export interface ContentTreeNode {
 }
 
 export interface ModuleManifest extends ModuleConfig {
+  excludedPaths: string[];
   absoluteContentDir: string;
   absoluteModuleDir: string;
   contentFiles: ContentFile[];

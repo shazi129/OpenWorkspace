@@ -60,11 +60,14 @@ function normalizeRelativePath(value: string): string {
   return value.replace(/^\.([\\/])/, "").replaceAll("\\", "/");
 }
 
+function isInside(basePath: string, targetPath: string): boolean {
+  const relative = path.relative(basePath, targetPath);
+  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
 function resolveInside(basePath: string, relativePath: string, label: string): string {
   const targetPath = path.resolve(basePath, normalizeRelativePath(relativePath));
-  const relative = path.relative(basePath, targetPath);
-
-  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+  if (!isInside(basePath, targetPath)) {
     throw new Error(`${label} 超出了允许目录：${relativePath}`);
   }
 
@@ -126,15 +129,19 @@ function metadataForContent(
     : { createTime: DEFAULT_CONTENT_CREATE_TIME, tags: [], title: undefined };
 }
 
-function listFiles(directory: string): string[] {
+export function isContentExcluded(filePath: string, excludedPaths: readonly string[]): boolean {
+  return excludedPaths.some((excludedPath) => isInside(excludedPath, filePath));
+}
+
+function listFiles(directory: string, excludedPaths: readonly string[]): string[] {
   if (!existsSync(directory)) return [];
 
   return readdirSync(directory, { withFileTypes: true })
     .sort((left, right) => collator.compare(left.name, right.name))
     .flatMap((entry): string[] => {
       const absolutePath = path.join(directory, entry.name);
-      if (entry.isSymbolicLink()) return [];
-      if (entry.isDirectory()) return listFiles(absolutePath);
+      if (entry.isSymbolicLink() || isContentExcluded(absolutePath, excludedPaths)) return [];
+      if (entry.isDirectory()) return listFiles(absolutePath, excludedPaths);
       return entry.isFile() ? [absolutePath] : [];
     });
 }
@@ -144,12 +151,18 @@ function buildContentFiles(
   moduleDir: string,
   contentDir: string,
   modulesRoot: string,
+  excludedPaths: readonly string[],
 ): ContentFile[] {
-  return listFiles(contentDir).flatMap((absolutePath) => {
+  return listFiles(contentDir, excludedPaths).flatMap((absolutePath) => {
     const kind = contentKind(absolutePath);
     if (!kind) return [];
 
     const relativePath = toPosix(path.relative(contentDir, absolutePath));
+    if (/^index\.(?:md|html?)$/i.test(relativePath)) {
+      throw new Error(
+        `模块 ${moduleId} 的 contentDir 根目录不能包含 index 文件，请将它移动到模块目录`,
+      );
+    }
     const slug = routeSlug(relativePath);
     const label = path.basename(relativePath, path.extname(relativePath));
     const moduleRelativePath = toPosix(path.relative(moduleDir, absolutePath));
@@ -263,6 +276,7 @@ function buildTree(
   directory: string,
   moduleId: string,
   contentRoot: string,
+  excludedPaths: readonly string[],
   contentByPath?: ReadonlyMap<string, ContentFile>,
 ): ContentTreeNode[] {
   const nodes = readdirSync(directory, { withFileTypes: true })
@@ -270,6 +284,7 @@ function buildTree(
       if (entry.isSymbolicLink()) return [];
 
       const absolutePath = path.join(directory, entry.name);
+      if (isContentExcluded(absolutePath, excludedPaths)) return [];
       const relativePath = toPosix(path.relative(contentRoot, absolutePath));
 
       if (entry.isDirectory()) {
@@ -277,6 +292,7 @@ function buildTree(
           absolutePath,
           moduleId,
           contentRoot,
+          excludedPaths,
           contentByPath,
         );
         if (children.length === 1 && children[0].kind !== "directory") {
@@ -323,6 +339,7 @@ export function buildContentTree(
   contentRoot: string,
   moduleId: string,
   contentFiles?: readonly ContentFile[],
+  excludedPaths: readonly string[] = [],
 ): ContentTreeNode[] {
   if (!existsSync(contentRoot)) return [];
   const contentByPath = contentFiles
@@ -330,7 +347,7 @@ export function buildContentTree(
         contentFiles.map((file) => [path.resolve(file.absolutePath), file]),
       )
     : undefined;
-  return buildTree(contentRoot, moduleId, contentRoot, contentByPath);
+  return buildTree(contentRoot, moduleId, contentRoot, excludedPaths, contentByPath);
 }
 
 function validateModulePaths(
@@ -338,12 +355,16 @@ function validateModulePaths(
   config: ModuleConfig,
 ): {
   contentDir: string;
+  excludedPaths: string[];
   iconPath: string;
   indexMode: "content" | "generated";
   indexPageSize: number;
   indexPath?: string;
 } {
   const contentDir = resolveInside(moduleDir, config.contentDir, "contentDir");
+  const excludedPaths = config.exclude.map((entry) =>
+    resolveInside(contentDir, entry, "exclude"),
+  );
   const iconPath = resolveInside(moduleDir, config.icon, "icon");
   const configuredIndex = config.index;
   const conventionalIndexPath = resolveInside(moduleDir, "index.md", "index");
@@ -361,6 +382,9 @@ function validateModulePaths(
     ["icon", iconPath],
     ...(indexPath ? [["index", indexPath] as const] : []),
   ] as const) {
+    if (isContentExcluded(target, excludedPaths)) {
+      throw new Error(`模块 ${config.id} 的 ${label} 命中了 exclude：${target}`);
+    }
     if (!existsSync(target)) {
       throw new Error(`模块 ${config.id} 的 ${label} 不存在：${target}`);
     }
@@ -368,18 +392,6 @@ function validateModulePaths(
 
   if (existsSync(contentDir) && !statSync(contentDir).isDirectory()) {
     throw new Error(`模块 ${config.id} 的 contentDir 必须是目录`);
-  }
-
-  const legacyContentIndex = listFiles(contentDir).find(
-    (filePath) =>
-      /^index\.(?:md|html?)$/i.test(
-        toPosix(path.relative(contentDir, filePath)),
-      ),
-  );
-  if (legacyContentIndex) {
-    throw new Error(
-      `模块 ${config.id} 的 contentDir 根目录不能包含 index 文件，请将它移动到模块目录`,
-    );
   }
 
   if (
@@ -402,7 +414,7 @@ function validateModulePaths(
     }
   }
 
-  return { contentDir, iconPath, indexMode, indexPageSize, indexPath };
+  return { contentDir, excludedPaths, iconPath, indexMode, indexPageSize, indexPath };
 }
 
 function loadModule(
@@ -424,6 +436,7 @@ function loadModule(
 
   const {
     contentDir,
+    excludedPaths,
     iconPath,
     indexMode,
     indexPageSize,
@@ -434,6 +447,7 @@ function loadModule(
     moduleDir,
     contentDir,
     modulesRoot,
+    excludedPaths,
   );
   const contentIndexFile = indexPath
     ? scannedContentFiles.find(
@@ -465,6 +479,7 @@ function loadModule(
     ...config,
     absoluteContentDir: contentDir,
     absoluteModuleDir: moduleDir,
+    excludedPaths,
     contentFiles,
     contentIndex,
     href: indexFile?.href ?? contentHref(config.id, ""),
@@ -472,7 +487,7 @@ function loadModule(
     indexMode,
     indexPageSize,
     indexSlug: indexFile?.slug ?? "",
-    tree: buildContentTree(contentDir, config.id, scannedContentFiles),
+    tree: buildContentTree(contentDir, config.id, scannedContentFiles, excludedPaths),
   };
 }
 
@@ -587,7 +602,7 @@ export function getRawAssetRoutePaths(workspaceRoot = WORKSPACE_ROOT) {
       ...module.contentFiles
         .filter((file) => file.kind === "html")
         .map((file) => file.absolutePath),
-      ...listFiles(module.absoluteContentDir).filter(
+      ...listFiles(module.absoluteContentDir, module.excludedPaths).filter(
         (filePath) => path.extname(filePath).toLowerCase() !== ".md",
       ),
     ];

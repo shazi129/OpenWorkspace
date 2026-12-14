@@ -8,6 +8,7 @@ describe("配置校验", () => {
     expect(config).toMatchObject({
       access: "public",
       contentDir: "./content",
+      exclude: [],
       icon: "./icon.svg",
       order: 100,
       private: false,
@@ -18,6 +19,15 @@ describe("配置校验", () => {
     expect(config.index).toBeUndefined();
     expect(config.allowIndexTopNavigation).toBeFalsy();
   });
+
+  it.each(["", ".", "../草稿", "目录/../笔记", "/游戏", "C:游戏", "*.html"])(
+    "拒绝无效的 exclude 路径 %s",
+    (entry) => {
+      expect(() => parseModuleConfig({
+        id: "articles", title: "文章", exclude: [entry],
+      })).toThrow();
+    },
+  );
 
   it("支持按需开启 HTML 首页的用户点击跳转", () => {
     const config = parseModuleConfig({

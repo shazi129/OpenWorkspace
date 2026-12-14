@@ -40,6 +40,24 @@ afterEach(() => {
 });
 
 describe("Workspace Markdown loader", () => {
+  it("已发布文章引用排除目录内的本地图片时报错", async () => {
+    const workspaceRoot = createWorkspace();
+    createFile(workspaceRoot, "modules/articles/config.json", JSON.stringify({
+      id: "articles", title: "文章", exclude: ["图片"],
+    }));
+    const context = {
+      config: { root: pathToFileURL(`${workspaceRoot}${path.sep}`) },
+      renderMarkdown: async () => ({
+        html: "", metadata: { imagePaths: ["./content/%E5%9B%BE%E7%89%87/封面.png"] },
+      }),
+      parseData: async () => ({}),
+      generateDigest: () => "",
+    } as unknown as LoaderContext;
+
+    await expect(workspaceMarkdownLoader({ workspaceRoot }).load(context))
+      .rejects.toThrow("引用了被 exclude 排除的图片");
+  });
+
   it("读取包含 # 的文件路径并保留 entry id", async () => {
     const workspaceRoot = createWorkspace();
     const storedEntries: Array<Record<string, unknown>> = [];

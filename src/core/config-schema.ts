@@ -6,6 +6,13 @@ const relativePathSchema = z
   .refine((value) => !value.includes("\0"), "路径不能包含空字符")
   .refine((value) => !/^(?:[a-zA-Z]:[\\/]|[\\/])/.test(value), "路径必须是相对路径");
 
+const excludedPathSchema = relativePathSchema
+  .refine((value) => !/^[a-z]:|[*?]/i.test(value), "exclude 需要具体的相对路径")
+  .refine((value) => {
+    const parts = value.split(/[\\/]/);
+    return !parts.includes("..") && parts.some((part) => part !== "" && part !== ".");
+  }, "exclude 必须指向 contentDir 内的文件或子目录");
+
 const generatedIndexSchema = z
   .object({
     type: z.literal("generated"),
@@ -38,6 +45,7 @@ export const moduleConfigSchema = z
     publish: z.boolean().default(true),
     icon: relativePathSchema.default("./icon.svg"),
     contentDir: relativePathSchema.default("./content"),
+    exclude: z.array(excludedPathSchema).default([]),
     showDirectoryTree: z.boolean().default(false),
     index: z.union([relativePathSchema, generatedIndexSchema]).optional(),
     allowIndexTopNavigation: z.boolean().optional(),

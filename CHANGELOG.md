@@ -8,6 +8,8 @@
 
 ### Added
 
+- 模块支持用 `exclude` 从静态站点排除单篇文章、单个资源或整个游戏目录。
+
 - 自定义 HTML 首页支持设置 `allowIndexTopNavigation`，供读者点击链接在当前标签页打开站外主页。
 
 - 新增 `scripts/install.sh`，在 Linux 下通过 fnm 安装 `.nvmrc` 指定的 Node.js 版本及项目依赖。

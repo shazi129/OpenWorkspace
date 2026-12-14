@@ -27,7 +27,7 @@
 3. 要求目录名与模块 `id` 一致。
 4. 排除 `publish: false` 或非 `public` 模块；保留只隐藏导航的 private 模块。
 5. 相对模块目录校验 `contentDir`、`icon` 和字符串形式的 `index` 都位于模块内部；自定义首页必须存在，`contentDir` 不存在时按空目录处理，存在时必须是目录。
-6. 读取 Markdown Frontmatter，将标题、`create` 和 `tags` 写入扁平 `contentFiles`，再生成递归 `tree` 和按时间排序的 `contentIndex`。
+6. 将 `exclude` 解析为 `contentDir` 内的路径，在内容、目录树和原始资源扫描时跳过这些文件或子树。读取其余 Markdown 的 Frontmatter，将标题、`create` 和 `tags` 写入扁平 `contentFiles`，再生成递归 `tree` 和按时间排序的 `contentIndex`。
 7. 先排列正数 `order` 顶部组，再排列负数底部组；同值按标题排序，并确认默认模块存在。
 
 Astro 内容集合复用清单中的已发布模块范围，因此 `publish: false`、`authenticated` 和 `allowlist` 模块的 Markdown 不参与内容同步。工程自定义 loader 使用绝对文件路径读取正文，用 `pathToFileURL()` 提供渲染上下文，并把存入 Astro 的相对 `filePath` 按路径段编码，避免正文读取和相对图片解析时把文件名中的 `#` 误解为 URL fragment。

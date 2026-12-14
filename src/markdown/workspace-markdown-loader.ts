@@ -2,7 +2,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Loader, LoaderContext } from "astro/loaders";
-import { loadSiteManifest } from "../core/content-loader";
+import { isContentExcluded, loadSiteManifest } from "../core/content-loader";
+import type { ModuleManifest } from "../core/types";
 
 interface WorkspaceMarkdownLoaderOptions {
   workspaceRoot: string;
@@ -29,8 +30,8 @@ function markdownBody(source: string): string {
   return source.replace(frontmatter, "");
 }
 
-function markdownSources(workspaceRoot: string): MarkdownSource[] {
-  return loadSiteManifest(workspaceRoot).modules.flatMap((module) =>
+function markdownSources(modules: readonly ModuleManifest[]): MarkdownSource[] {
+  return modules.flatMap((module) =>
     module.contentFiles.flatMap((file) => {
       if (file.kind !== "markdown") return [];
       if (!file.entryId) {
@@ -53,8 +54,10 @@ async function loadMarkdownSources(
   context: LoaderContext,
 ): Promise<void> {
   const projectRoot = fileURLToPath(context.config.root);
+  const { modules } = loadSiteManifest(workspaceRoot);
+  const excludedPaths = modules.flatMap((module) => module.excludedPaths);
   const entries = await Promise.all(
-    markdownSources(workspaceRoot).map(async ({ absolutePath, id }) => {
+    markdownSources(modules).map(async ({ absolutePath, id }) => {
       const contents = await readFile(absolutePath, "utf8");
       const fileUrl = pathToFileURL(absolutePath);
       const filePath = encodeRelativeFilePath(
@@ -63,6 +66,16 @@ async function loadMarkdownSources(
       const rendered = await context.renderMarkdown(contents, {
         fileURL: fileUrl,
       });
+      // Astro 单独打包正文图片，需要同时检查这些导入。
+      if (excludedPaths.length) {
+        for (const src of rendered.metadata?.imagePaths ?? []) {
+          if (src.startsWith("/")) continue;
+          const url = new URL(src, fileUrl);
+          if (url.protocol === "file:" && isContentExcluded(fileURLToPath(url), excludedPaths)) {
+            throw new Error(`文章 ${id} 引用了被 exclude 排除的图片：${src}`);
+          }
+        }
+      }
       const data = await context.parseData({
         data: frontmatterData(rendered),
         filePath: absolutePath,

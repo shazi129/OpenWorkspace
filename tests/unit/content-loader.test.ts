@@ -360,4 +360,42 @@ describe("模块发布控制", () => {
       getContentIndexRoutePaths(root).map((route) => route.params.module),
     ).toEqual(["articles", "private-tools"]);
   });
+
+  it("相对自定义 contentDir 排除文件和子目录，保留相似名称和同目录的其他文件", () => {
+    const root = createContentRoot();
+    createFile(root, "config.json", JSON.stringify({ defaultModule: "games" }));
+    createPublishedModule(root, "games", {
+      contentDir: "./pages",
+      index: { type: "generated" },
+      exclude: ["./game/", "笔记\\草稿.md", "笔记/附件.png"],
+    });
+    const pages = path.join(root, "modules/games/pages");
+    createFile(pages, "game/nested/play.html");
+    createFile(pages, "game/nested/play.js");
+    createFile(pages, "笔记/草稿.md", "---\ncreate: invalid\n---");
+    createFile(pages, "笔记/附件.png");
+    createFile(pages, "笔记/发布.md");
+    createFile(pages, "game-2/play.html");
+
+    const module = loadSiteManifest(root).modules[0];
+    const slugs = ["game-2/play", "笔记/发布"].sort();
+    expect(module.tree.map((node) => node.slug).sort()).toEqual(slugs);
+    expect(module.contentFiles.map((file) => file.slug).sort()).toEqual(slugs);
+    expect(module.contentIndex.map((entry) => entry.title).sort()).toEqual(["play", "发布"]);
+    expect(getContentRoutePaths(root).map((route) => route.props.slug).sort()).toEqual(["", ...slugs]);
+    expect(getRawAssetRoutePaths(root).map((route) => route.params.path).sort()).toEqual([
+      "icon.svg", "pages/game-2/play.html",
+    ]);
+  });
+
+  it.each(["index", "icon"])("配置的 %s 命中 exclude 时报告冲突", (key) => {
+    const root = createContentRoot();
+    createFile(root, "config.json", JSON.stringify({ defaultModule: "games" }));
+    createPublishedModule(root, "games", {
+      [key]: "content/game/play.html",
+      exclude: ["game"],
+    });
+    createFile(root, "modules/games/content/game/play.html");
+    expect(() => loadSiteManifest(root)).toThrow(`${key} 命中了 exclude`);
+  });
 });
