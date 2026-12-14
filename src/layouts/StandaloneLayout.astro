@@ -1,0 +1,81 @@
+---
+import type { ModuleManifest, SiteManifest } from "../core/types";
+import BaseLayout from "./BaseLayout.astro";
+
+interface Props {
+  activeModule: ModuleManifest;
+  pageTitle: string;
+  site: SiteManifest;
+}
+
+const { activeModule, pageTitle, site } = Astro.props;
+---
+
+<BaseLayout title={`${pageTitle} · ${site.title}`} description={site.description}>
+  <main class="standalone">
+    <div class="controls">
+      <a href={activeModule.href}><span aria-hidden="true">←</span> 返回{activeModule.title}</a>
+      <span role="status" id="fullscreen-status"></span>
+      <button id="fullscreen" type="button" hidden>全屏</button>
+    </div>
+    <slot />
+  </main>
+</BaseLayout>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>("#fullscreen");
+  const status = document.querySelector<HTMLElement>("#fullscreen-status");
+  if (button && status && document.fullscreenEnabled) {
+    button.hidden = false;
+    document.addEventListener("fullscreenchange", () => {
+      button.textContent = document.fullscreenElement ? "退出全屏" : "全屏";
+      status.textContent = "";
+    });
+    button.addEventListener("click", async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+        document.querySelector("iframe")?.focus();
+      } catch {
+        status.textContent = "浏览器未能切换全屏";
+      }
+    });
+  }
+</script>
+
+<style>
+  .standalone {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100vh;
+    height: 100dvh;
+    background: var(--panel);
+  }
+  .standalone :global(.html-tool-frame) {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: env(safe-area-inset-top, 0px) max(.75rem, env(safe-area-inset-right)) 0 max(.75rem, env(safe-area-inset-left));
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-subtle);
+    color: var(--control-text);
+    font-size: .875rem;
+  }
+  .controls a, .controls button {
+    padding: .5rem .625rem;
+    min-height: 44px;
+    align-content: center;
+    color: inherit;
+    text-decoration: none;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .controls a:hover, .controls button:hover { background: var(--hover-surface); }
+  .controls [role="status"] { margin-left: auto; color: var(--muted); }
+</style>

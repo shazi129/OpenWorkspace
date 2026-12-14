@@ -109,7 +109,7 @@ export function contentHref(moduleId: string, slug: string): string {
     : `/${encodedModule}/`;
 }
 
-function rawAssetUrl(moduleId: string, moduleRelativePath: string): string {
+export function rawAssetUrl(moduleId: string, moduleRelativePath: string): string {
   return `/openworkspace-assets/${encodeURIComponent(moduleId)}/${encodeUrlPath(moduleRelativePath)}`;
 }
 
@@ -225,28 +225,23 @@ function buildModuleIndexFile(
   };
 }
 
-function compareContentIndex(
-  left: ContentIndexEntry,
-  right: ContentIndexEntry,
-): number {
-  return (
-    Date.parse(right.create) - Date.parse(left.create) ||
-    collator.compare(left.title, right.title)
+export function newestContentFirst(files: readonly ContentFile[]): ContentFile[] {
+  return [...files].sort((left, right) =>
+    Date.parse(right.createTime) - Date.parse(left.createTime) ||
+    collator.compare(left.title, right.title),
   );
 }
 
 export function buildContentIndex(
   contentFiles: readonly ContentFile[],
 ): ContentIndexEntry[] {
-  return contentFiles
-    .map(({ createTime, href, kind, tags, title }) => ({
-      create: createTime,
-      href,
-      kind,
-      tags,
-      title,
-    }))
-    .sort(compareContentIndex);
+  return newestContentFirst(contentFiles).map(({ createTime, href, kind, tags, title }) => ({
+    create: createTime,
+    href,
+    kind,
+    tags,
+    title,
+  }));
 }
 
 function earliestCreateTime(nodes: ContentTreeNode[]): string | undefined {
@@ -587,8 +582,14 @@ function contentType(filePath: string): string {
     ".jpg": "image/jpeg",
     ".js": "text/javascript; charset=utf-8",
     ".json": "application/json; charset=utf-8",
+    ".m4v": "video/mp4",
+    ".mov": "video/quicktime",
+    ".mp4": "video/mp4",
+    ".ogv": "video/ogg",
     ".png": "image/png",
     ".svg": "image/svg+xml; charset=utf-8",
+    ".vtt": "text/vtt; charset=utf-8",
+    ".webm": "video/webm",
     ".webp": "image/webp",
   };
   return types[extension] ?? "application/octet-stream";

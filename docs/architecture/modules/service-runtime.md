@@ -47,6 +47,8 @@
 
 Nginx 只公开 `<distRoot>/`，把 `/api/` 反向代理到默认监听 `127.0.0.1:4174` 的 `npm run api`。服务入口和 `<workspaceRoot>/storage/` 不能由 Nginx 静态发布。
 
+本地开发和预览也将同源 `/api/` 请求转发到回环地址的 API 宿主。设置 `OPENWORKSPACE_API_PORT` 可指定本地端口。
+
 ## 安全边界
 
 - 当前所选工作区是可信但私有的可执行扩展来源，不加载第三方不可信服务。

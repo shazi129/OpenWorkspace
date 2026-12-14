@@ -3,6 +3,9 @@ import { getEntry, render } from "astro:content";
 import type { MarkdownHeading } from "astro";
 import ArticleToc from "../../components/ArticleToc.astro";
 import GeneratedModuleIndex from "../../components/GeneratedModuleIndex.astro";
+import FeedIndex from "../../components/FeedIndex.astro";
+import FeedBody from "../../components/FeedBody.astro";
+import { getFeedBatches } from "../../core/module-feed";
 import {
   getContentRoutePaths,
   loadSiteManifest,
@@ -10,6 +13,7 @@ import {
 import { TOC_METADATA_KEY } from "../../markdown/toc-marker";
 import type { ContentRouteProps } from "../../core/types";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import StandaloneLayout from "../../layouts/StandaloneLayout.astro";
 
 export const prerender = true;
 
@@ -33,6 +37,9 @@ let pageTitle = route.kind === "html" && route.slug === "" && route.label === "i
   : route.label;
 const allowIndexTopNavigation =
   activeModule.allowIndexTopNavigation && route.slug === activeModule.indexSlug;
+const isFeed = typeof activeModule.index === "object" && activeModule.index.type === "feed";
+const Layout = route.kind === "html" && activeModule.htmlLayout === "standalone" &&
+  route.slug !== activeModule.indexSlug ? StandaloneLayout : WorkspaceLayout;
 
 if (route.kind === "markdown") {
   if (!route.entryId) throw new Error(`Markdown 缺少 entryId：${route.relativePath}`);
@@ -49,14 +56,16 @@ if (route.kind === "markdown") {
 }
 ---
 
-<WorkspaceLayout
+<Layout
   site={site}
   activeModule={activeModule}
   currentSlug={route.slug}
   pageTitle={pageTitle}
 >
   {
-    route.kind === "generated-index" ? (
+    route.kind === "generated-index" && isFeed ? (
+      <FeedIndex title={activeModule.title} batch={getFeedBatches(activeModule)[0]} />
+    ) : route.kind === "generated-index" ? (
       <GeneratedModuleIndex
         entries={route.indexEntries ?? []}
         moduleTitle={activeModule.title}
@@ -66,7 +75,9 @@ if (route.kind === "markdown") {
       <div class:list={["markdown-page", { "has-article-toc": showArticleToc }]}>
         {showArticleToc && <ArticleToc headings={articleHeadings} />}
         <article class="markdown-content">
-          <MarkdownContent />
+          {isFeed && route.entryId
+            ? <FeedBody entryId={route.entryId}><MarkdownContent /></FeedBody>
+            : <MarkdownContent />}
         </article>
       </div>
     ) : (
@@ -78,4 +89,4 @@ if (route.kind === "markdown") {
       />
     )
   }
-</WorkspaceLayout>
+</Layout>

@@ -1,0 +1,12 @@
+---
+import FeedEntries from "../../../components/FeedEntries.astro";
+import { getFeedFragmentPaths, type FeedBatch } from "../../../core/module-feed";
+
+export const partial = true;
+export const prerender = true;
+export function getStaticPaths() {
+  return getFeedFragmentPaths();
+}
+const batch = Astro.props as FeedBatch;
+---
+<FeedEntries {...batch} />

@@ -51,6 +51,7 @@ Astro 内容集合复用清单中的已发布模块范围，因此 `publish: fal
 - 未配置 `index` 时优先使用模块根目录的 `index.md`；该文件不存在时自动生成模块索引首页。`index` 也可配置为内容路径或生成式首页对象。
 - 根首页映射到模块 URL；`content/` 首页沿用该文件 URL，并作为目录树默认定位。
 - 每个公开发布模块生成 `/openworkspace-index/<module>.json`；自动首页复用同一份内容索引进行搜索、标签筛选和分页。
+- 动态首页通过 `module-feed.ts` 对已发布内容使用相同的排序，按 `pageSize` 切分。首页和 `/openworkspace-feed/<module>/` 下的静态 HTML 片段复用 `FeedEntries.astro` 渲染正文。其他页面可以单独读取 `latest/`。
 - 其他内容去掉扩展名并保留相对目录。
 - 每个 URL 段独立进行百分号编码。
 - 文件或目录名中的 `#` 保持原始文件名，并在公开 URL 中编码为 `%23`。

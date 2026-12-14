@@ -48,6 +48,7 @@
 - 单独一行的原生 HTML `<img>` 在 Astro 图片收集前转为标准图片节点；相对路径按 Markdown 文件位置解析，并保留 `style`、`alt`、`loading` 等属性。
 - 通用或混合 HTML 片段保持原样，避免图片兼容逻辑改变任意 HTML 结构。
 - 标题设置 `scroll-margin-top`，锚点跳转后不会紧贴视口顶部。
+- 动态模块的 `FeedBody.astro` 在 Astro 解析图片资源后调用 `feed-media.ts`，提取照片、校验九张上限，并将本地视频引用映射到模块资源地址。首页、最新片段和单篇详情使用同一份标记，工作区和独立介绍页共用 `/openworkspace-feed-media.css`。
 
 ## Frontmatter 现状
 

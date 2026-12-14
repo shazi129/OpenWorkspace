@@ -2,6 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { getFeedBatches, getFeedFragmentPaths } from "../../src/core/module-feed";
 import {
   buildContentTree,
   getContentIndexRoutePaths,
@@ -80,7 +81,7 @@ describe("内容目录树", () => {
 
 describe("模块首页", () => {
   function createModule(
-    index?: string | { type: "generated"; pageSize?: number },
+    index?: string | { type: "generated" | "feed"; pageSize?: number },
   ): string {
     const root = createContentRoot();
     createFile(
@@ -179,6 +180,38 @@ describe("模块首页", () => {
         title: "小工具",
       },
     ]);
+  });
+
+  it("动态首页共用索引的排序，最新正文和滚动分批均来自公开内容", () => {
+    const root = createModule({ type: "feed", pageSize: 2 });
+    const dir = "modules/articles";
+    createFile(root, dir + "/config.json", JSON.stringify({
+      id: "articles", title: "动态", index: { type: "feed", pageSize: 2 }, exclude: ["草稿"],
+    }));
+    for (const [name, day] of [["A", 3], ["B", 3], ["C", 1], ["草稿/草稿", 9]] as const) {
+      createFile(root, `${dir}/content/${name}.md`, `---\ncreate: 2026-12-0${day}\n---\n${name}`);
+    }
+    const [module] = loadSiteManifest(root).modules;
+    const [first, last] = getFeedBatches(module);
+    expect(first.files.map(file => file.title)).toEqual(["A", "B"]);
+    expect(first.next).toBe("/openworkspace-feed/articles/2/");
+    expect(last.files.map(file => file.title)).toEqual(["C"]);
+    expect(last.next).toBeUndefined();
+    expect(getFeedFragmentPaths(root)).toEqual([
+      { params: { module: "articles", batch: "latest" }, props: { files: first.files.slice(0, 1) } },
+      { params: { module: "articles", batch: "2" }, props: last },
+    ]);
+  });
+
+  it("空动态模块生成空预览，普通模块和未发布模块不生成动态片段", () => {
+    const root = createModule({ type: "feed" });
+    createFile(root, "modules/hidden/config.json", JSON.stringify({
+      id: "hidden", title: "隐藏", publish: false, index: { type: "feed" },
+    }));
+    expect(getFeedFragmentPaths(root)).toEqual([
+      { params: { module: "articles", batch: "latest" }, props: { files: [] } },
+    ]);
+    expect(getFeedFragmentPaths(createModule())).toEqual([]);
   });
 
   it("允许只有模块首页且 contentDir 不存在", () => {

@@ -1,0 +1,74 @@
+---
+import FeedEntries from "./FeedEntries.astro";
+import type { FeedBatch } from "../core/module-feed";
+
+interface Props {
+  title: string;
+  batch: FeedBatch;
+}
+const { title, batch } = Astro.props;
+---
+<section class="module-feed">
+  <h1>{title}</h1>
+  <FeedEntries {...batch} />
+  {!batch.files.length && <p>还没有内容。</p>}
+  {batch.next && <button type="button" data-feed-more>加载更多</button>}
+</section>
+
+<script>
+  for (const feed of document.querySelectorAll(".module-feed")) {
+    const entries = feed.querySelector<HTMLElement>("[data-feed-entries]");
+    const more = feed.querySelector<HTMLButtonElement>("[data-feed-more]");
+    if (!entries || !more) continue;
+
+    let next = entries.dataset.next;
+    const observer = "IntersectionObserver" in window
+      ? new IntersectionObserver((records) => {
+          if (records.some((record) => record.isIntersecting)) void loadMore();
+        }, { rootMargin: "240px" })
+      : undefined;
+
+    async function loadMore() {
+      if (!next || !entries || !more || more.disabled) return;
+      observer?.unobserve(more);
+      more.disabled = true;
+      more.textContent = "正在加载…";
+      try {
+        const response = await fetch(next);
+        if (!response.ok) throw new Error(String(response.status));
+        const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+        const batch = doc.querySelector<HTMLElement>("[data-feed-entries]");
+        if (!batch?.childElementCount) throw new Error("缺少内容");
+        entries.append(...Array.from(batch.children));
+        next = batch.dataset.next;
+        if (next) {
+          more.textContent = "加载更多";
+          observer?.observe(more);
+        } else {
+          more.remove();
+          observer?.disconnect();
+        }
+      } catch {
+        more.textContent = "加载失败，点击重试";
+      } finally {
+        more.disabled = false;
+      }
+    }
+    more.addEventListener("click", loadMore);
+    observer?.observe(more);
+  }
+</script>
+
+<style>
+  .module-feed { width: min(100% - 2.5rem, 42rem); margin: auto; padding: clamp(2rem, 5vw, 4rem) 0; }
+  h1 { margin: 0 0 1.5rem; font-size: clamp(2rem, 5vw, 3rem); }
+  .module-feed :global(.feed-entry) { position: relative; margin-left: .3rem; padding: 0 0 1.8rem 1.5rem; border-left: 1px solid var(--border); overflow-wrap: anywhere; }
+  .module-feed :global(.feed-entry)::before { content: ""; position: absolute; left: -4.5px; top: .45rem; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .module-feed :global(.feed-entry:first-child)::before { background: var(--active); }
+  .module-feed :global(time) { font-size: .84rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .module-feed :global(.feed-entry > h2) { margin: .5rem 0; font-size: 1.15rem; }
+  .module-feed :global(.markdown-content) { width: 100%; padding: 0; margin: .5rem 0 0; }
+  .module-feed :global(.markdown-content > :first-child) { margin-top: 0; }
+  .module-feed :global(.markdown-content > :last-child) { margin-bottom: 0; }
+  button { display: block; margin: 1.5rem auto; padding: .65rem 1.4rem; border: 1px solid var(--border); border-radius: .5rem; color: var(--control-text); background: var(--panel); cursor: pointer; }
+</style>

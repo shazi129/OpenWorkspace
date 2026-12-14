@@ -15,7 +15,7 @@ const excludedPathSchema = relativePathSchema
 
 const generatedIndexSchema = z
   .object({
-    type: z.literal("generated"),
+    type: z.enum(["generated", "feed"]),
     pageSize: z.number().int().min(1).max(100).default(20),
   })
   .strict();
@@ -47,6 +47,7 @@ export const moduleConfigSchema = z
     contentDir: relativePathSchema.default("./content"),
     exclude: z.array(excludedPathSchema).default([]),
     showDirectoryTree: z.boolean().default(false),
+    htmlLayout: z.enum(["workspace", "standalone"]).default("workspace"),
     index: z.union([relativePathSchema, generatedIndexSchema]).optional(),
     allowIndexTopNavigation: z.boolean().optional(),
     runtime: z.enum(["static", "client", "server"]).default("static"),

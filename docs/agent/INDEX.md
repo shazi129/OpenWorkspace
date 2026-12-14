@@ -17,7 +17,7 @@
 | 修改 HTML 工具或资源安全 | [`内容加载模块`](../architecture/modules/content-pipeline.md)、[`技术方案`](../技术方案.md) | `openworkspace-assets/.../[...path].ts` |
 | 添加文章、模块或部署站点 | [`安装与内容创作`](../安装文档.md)、[`workspace 说明`](../../workspace/README.md) | `<workspaceRoot>/modules/`、`<workspaceRoot>/deploy/` |
 | 修改 API、动态模块或全局私有服务 | [`服务运行时`](../architecture/modules/service-runtime.md)、[`工作区与生成目录选择 spec`](../specs/workspace-selection.md) | `src/server/`、`<workspaceRoot>/services/` |
-| 修改移动端或视觉设计 | [`工作区 UI`](../architecture/modules/workspace-ui.md)、[`原始设计文档`](../../设计文档/设计文档.md) | `WorkspaceLayout.astro`、`global.css` |
+| 修改移动端或视觉设计 | [`工作区 UI`](../architecture/modules/workspace-ui.md)、[`构建主题选择`](../specs/theme-selection.md) | `WorkspaceLayout.astro`、`global.css` |
 | 了解设计原因 | [`ADR 索引`](../adr/README.md) | 相关 Git 历史 |
 | 了解近期变化 | [`CHANGELOG`](../../CHANGELOG.md)、运行 `npm run context` | `git log`、`git show` |
 

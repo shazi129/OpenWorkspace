@@ -1,0 +1,6 @@
+---
+import { formatFeedMedia } from "../markdown/feed-media";
+interface Props { entryId: string }
+const html = formatFeedMedia(await Astro.slots.render("default"), Astro.props.entryId);
+---
+<Fragment set:html={html} />

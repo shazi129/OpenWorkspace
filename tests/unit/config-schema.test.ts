@@ -15,6 +15,7 @@ describe("配置校验", () => {
       publish: true,
       runtime: "static",
       showDirectoryTree: false,
+      htmlLayout: "workspace",
     });
     expect(config.index).toBeUndefined();
     expect(config.allowIndexTopNavigation).toBeFalsy();
@@ -37,6 +38,11 @@ describe("配置校验", () => {
       allowIndexTopNavigation: true,
     });
     expect(config.allowIndexTopNavigation).toBe(true);
+  });
+
+  it("支持给 HTML 内容页指定独立布局", () => {
+    const config = parseModuleConfig({ id: "games", title: "小游戏", htmlLayout: "standalone" });
+    expect(config.htmlLayout).toBe("standalone");
   });
 
   it("支持生成式模块首页及分页大小", () => {

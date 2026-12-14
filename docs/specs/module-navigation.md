@@ -12,6 +12,7 @@
 5. 相同 `order` 为兼容旧配置仍然允许，并按模块标题稳定排序；需要精确位置时应使用唯一值。
 6. 桌面端和移动端使用相同顺序。
 7. `private: true` 的模块不参与桌面端或移动端导航，但不改变它的页面 URL。
+8. `htmlLayout` 默认为 `workspace`。配置为 `standalone` 时，HTML 内容页铺满浏览器视口，工具栏提供返回模块首页的链接，并在浏览器支持时提供全屏切换。模块首页和 Markdown 页面沿用工作区布局。
 
 ## 验收条件
 
@@ -20,5 +21,6 @@
 - `order: 0` 在配置解析阶段报错。
 - 没有负数模块时，所有模块保持顶部对齐。
 - private 模块不会在导航中占位，也不会影响底部组的分隔位置。
+- 直接打开独立 HTML 内容页时可以返回模块首页，进入或退出系统全屏时保留当前 iframe 的状态。
 
 实现结构见[工作区 UI](../architecture/modules/workspace-ui.md)和[内容与路由管线](../architecture/modules/content-pipeline.md)，发布语义见[模块导航可见性与静态发布](module-publication.md)。

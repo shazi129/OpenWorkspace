@@ -17,6 +17,10 @@ const documentTitle = `${pageTitle} · ${site.title}`;
 ---
 
 <BaseLayout title={documentTitle} description={site.description}>
+  <Fragment slot="head">
+    {typeof activeModule.index === "object" && activeModule.index.type === "feed" &&
+      <link rel="stylesheet" href="/openworkspace-feed-media.css" />}
+  </Fragment>
   <div class="workspace" data-workspace>
     <header class="mobile-header">
       <button

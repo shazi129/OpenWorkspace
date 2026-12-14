@@ -23,6 +23,11 @@ export default defineConfig({
   output: "static",
   trailingSlash: "ignore",
   vite: {
+    server: {
+      proxy: {
+        "/api/": `http://127.0.0.1:${Number(process.env.OPENWORKSPACE_API_PORT ?? 4174)}`,
+      },
+    },
     resolve: {
       alias: {
         "@openworkspace-theme": resolveThemePath(),

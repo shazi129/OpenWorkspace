@@ -1,0 +1,29 @@
+---
+import { getEntry, render } from "astro:content";
+import FeedBody from "./FeedBody.astro";
+import type { FeedBatch } from "../core/module-feed";
+
+type Props = FeedBatch;
+const { files, next } = Astro.props;
+const dateFormat = new Intl.DateTimeFormat("zh-CN", {
+  dateStyle: "long",
+  timeStyle: "short",
+  timeZone: "Asia/Shanghai",
+});
+---
+<div data-feed-entries data-next={next}>
+  {files.map(async (file) => {
+    const entry = file.entryId ? await getEntry("pages", file.entryId) : undefined;
+    if (file.kind === "markdown" && !entry) throw new Error(`找不到 Markdown 内容：${file.entryId}`);
+    const Content = entry && (await render(entry)).Content;
+    return (
+      <article class="feed-entry">
+        <time datetime={file.createTime}>{dateFormat.format(new Date(file.createTime))}</time>
+        {entry?.data.title && <h2>{entry.data.title}</h2>}
+        {Content && entry ? (
+          <div class="markdown-content"><FeedBody entryId={entry.id}><Content /></FeedBody></div>
+        ) : <p><a href={file.href}>{file.title}</a></p>}
+      </article>
+    );
+  })}
+</div>
