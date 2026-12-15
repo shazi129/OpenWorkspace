@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   existsSync,
   readFileSync,
@@ -487,6 +488,12 @@ export function loadSiteManifest(workspaceRoot = WORKSPACE_ROOT): SiteManifest {
   return { ...globalConfig, modules };
 }
 
+function iframeUrl(file: ContentFile, indexSlug: string): string | undefined {
+  if (!file.rawUrl || file.slug !== indexSlug) return file.rawUrl;
+  const version = createHash("sha256").update(readFileSync(file.absolutePath)).digest("hex").slice(0, 16);
+  return `${file.rawUrl}?v=${version}`;
+}
+
 export function getContentRoutePaths(workspaceRoot = WORKSPACE_ROOT) {
   return loadSiteManifest(workspaceRoot).modules.flatMap((module) => {
     const contentRoutes = module.contentFiles.map((file) => ({
@@ -500,7 +507,7 @@ export function getContentRoutePaths(workspaceRoot = WORKSPACE_ROOT) {
         kind: file.kind,
         label: file.label,
         moduleId: module.id,
-        rawUrl: file.rawUrl,
+        rawUrl: iframeUrl(file, module.indexSlug),
         relativePath: file.relativePath,
         slug: file.slug,
       } satisfies ContentRouteProps,

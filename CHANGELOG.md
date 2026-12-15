@@ -4,9 +4,13 @@
 
 ## Unreleased
 
+- HTML 模块首页更新后会使用带有新版本号的 iframe 地址，避免浏览器继续展示已缓存的旧介绍页。
+
 - `openworkspace.config.json` 指定的工作区不存在或不是目录时，自动从框架根目录回退到内置 `workspace/`。
 
 ### Added
+
+- 工作区可在根目录提供 `page.js`，为普通页面和独立布局统一加载站点自己的浏览器脚本。
 
 - 文章首页支持显式配置 `index.type: "list"`，原有 `generated` 配置继续使用同一分页列表。
 

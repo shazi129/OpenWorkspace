@@ -22,6 +22,9 @@ export function getStaticPaths() {
 }
 
 const route = Astro.props as ContentRouteProps;
+const [pageScript] = Object.values(import.meta.glob<string>("@openworkspace-site/page.js", {
+  eager: true, import: "default", query: "?url&no-inline",
+}));
 const site = loadSiteManifest();
 const activeModule = site.modules.find((module) => module.id === route.moduleId);
 
@@ -62,6 +65,7 @@ if (route.kind === "markdown") {
   currentSlug={route.slug}
   pageTitle={pageTitle}
 >
+  {pageScript && <script is:inline type="module" data-workspace-page src={pageScript}></script>}
   {
     homeIndex?.type === "feed" ? (
       <FeedIndex title={activeModule.title} batch={getFeedBatch(activeModule, homeIndex.pageSize)} />

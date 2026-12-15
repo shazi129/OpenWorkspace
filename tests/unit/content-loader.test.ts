@@ -116,6 +116,22 @@ describe("模块首页", () => {
     ]);
   });
 
+  it("HTML 首页内容变化后 iframe 使用新地址，普通 HTML 页面沿用原资源地址", () => {
+    const root = createModule("content/intro.html");
+    createFile(root, "modules/articles/content/intro.html", "<p>旧首页</p>");
+    createFile(root, "modules/articles/content/other.html", "<p>工具</p>");
+    const pageUrl = (slug: string) => {
+      const route = getContentRoutePaths(root).find(route => route.params.slug === slug);
+      return route?.props.kind === "html" ? route.props.rawUrl : undefined;
+    };
+    const original = pageUrl("intro");
+    expect(original).toMatch(/^\/openworkspace-assets\/articles\/content\/intro\.html\?v=[a-f0-9]+$/);
+    expect(pageUrl("intro")).toBe(original);
+    createFile(root, "modules/articles/content/intro.html", "<p>最新心情</p>");
+    expect(pageUrl("intro")).not.toBe(original);
+    expect(pageUrl("other")).toBe("/openworkspace-assets/articles/content/other.html");
+  });
+
   it("没有配置和 index.md 时自动生成按时间排序的模块首页与索引", () => {
     const root = createModule();
     createFile(

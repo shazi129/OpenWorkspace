@@ -3,6 +3,7 @@ import { defineConfig } from "astro/config";
 import {
   resolveDistRoot,
   resolveThemePath,
+  resolveWorkspaceRoot,
 } from "./src/core/openworkspace-config.mjs";
 import { mathRendererPlugin } from "./src/markdown/math-renderer";
 import { rawHtmlImagePlugin } from "./src/markdown/raw-html-image";
@@ -30,6 +31,7 @@ export default defineConfig({
     },
     resolve: {
       alias: {
+        "@openworkspace-site": resolveWorkspaceRoot(),
         "@openworkspace-theme": resolveThemePath(),
       },
     },
