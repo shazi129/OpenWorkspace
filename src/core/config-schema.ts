@@ -13,6 +13,11 @@ const excludedPathSchema = relativePathSchema
     return !parts.includes("..") && parts.some((part) => part !== "" && part !== ".");
   }, "exclude 必须指向 contentDir 内的文件或子目录");
 
+const htmlRouteSchema = z.string().refine(
+  (slug) => slug === "" || slug.split("/").every(part => /^[\p{L}\p{M}\p{N}_-]+$/u.test(part)),
+  "HTML 页面路径须由文字、数字、下划线或连字符组成，用 / 分隔，首页可留空",
+);
+
 export const DEFAULT_LIST_INDEX = { type: "list", pageSize: 20 } as const;
 
 const generatedIndexSchema = z
@@ -48,6 +53,7 @@ export const moduleConfigSchema = z
     icon: relativePathSchema.default("./icon.svg"),
     contentDir: relativePathSchema.default("./content"),
     exclude: z.array(excludedPathSchema).default([]),
+    htmlRoutes: z.record(relativePathSchema.regex(/\.html?$/i), htmlRouteSchema).default({}),
     showDirectoryTree: z.boolean().default(false),
     htmlLayout: z.enum(["workspace", "standalone"]).default("workspace"),
     index: z.union([relativePathSchema, generatedIndexSchema]).optional(),

@@ -116,6 +116,43 @@ describe("模块首页", () => {
     ]);
   });
 
+  it("迁移 HTML 后保留模块首页、目录树和索引网址，资源按实际位置加载", () => {
+    const root = createModule();
+    createFile(root, "modules/articles/config.json", JSON.stringify({
+      id: "articles", title: "文章", index: "content/home/home.html",
+      htmlRoutes: { "home/home.html": "", "demo/demo.html": "demo/例子" },
+      exclude: ["demo/server", "demo/test", "demo/storage"],
+    }));
+    for (const file of ["home/home.html", "demo/demo.html", "demo/server/panel.html",
+      "demo/test/example.test.mjs", "demo/storage/private.sqlite"]) {
+      createFile(root, "modules/articles/content/" + file);
+    }
+    const module = loadSiteManifest(root).modules[0];
+    const href = "/articles/demo/" + encodeURIComponent("例子") + "/";
+    expect(module.href).toBe("/articles/");
+    expect(module.tree).toContainEqual(expect.objectContaining({ label: "例子", slug: "demo/例子", href }));
+    expect(module.contentIndex).toContainEqual(expect.objectContaining({ title: "例子", href }));
+    expect(getContentRoutePaths(root).map(route => route.props.href).sort()).toEqual(["/articles/", href]);
+    expect(getRawAssetRoutePaths(root).map(route => route.params.path).sort()).toEqual([
+      "content/demo/demo.html", "content/home/home.html", "icon.svg",
+    ]);
+  });
+
+  it("拒绝失效、越界、占用首页或重复的 HTML 路径", () => {
+    const root = createModule();
+    createFile(root, "modules/articles/content/tool/tool.html");
+    createFile(root, "modules/articles/content/other.html");
+    for (const htmlRoutes of [
+      { "missing.html": "tool" }, { "tool/tool.html": "../tool" },
+      { "tool/tool.html": "" }, { "tool/tool.html": "other" },
+    ]) {
+      createFile(root, "modules/articles/config.json", JSON.stringify({
+        id: "articles", title: "文章", htmlRoutes,
+      }));
+      expect(() => loadSiteManifest(root)).toThrow();
+    }
+  });
+
   it("HTML 首页内容变化后 iframe 使用新地址，普通 HTML 页面沿用原资源地址", () => {
     const root = createModule("content/intro.html");
     createFile(root, "modules/articles/content/intro.html", "<p>旧首页</p>");

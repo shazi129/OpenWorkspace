@@ -149,7 +149,7 @@ function listFiles(directory: string, excludedPaths: readonly string[]): string[
 }
 
 function buildContentFiles(
-  moduleId: string,
+  config: ModuleConfig,
   moduleDir: string,
   contentDir: string,
   modulesRoot: string,
@@ -162,11 +162,14 @@ function buildContentFiles(
     const relativePath = toPosix(path.relative(contentDir, absolutePath));
     if (/^index\.(?:md|html?)$/i.test(relativePath)) {
       throw new Error(
-        `模块 ${moduleId} 的 contentDir 根目录不能包含 index 文件，请将它移动到模块目录`,
+        `模块 ${config.id} 的 contentDir 根目录不能包含 index 文件，请将它移动到模块目录`,
       );
     }
-    const slug = routeSlug(relativePath);
-    const label = path.basename(relativePath, path.extname(relativePath));
+    const route = config.htmlRoutes[relativePath];
+    const slug = route ?? routeSlug(relativePath);
+    const label = route === undefined
+      ? path.basename(relativePath, path.extname(relativePath))
+      : path.posix.basename(route) || config.title;
     const moduleRelativePath = toPosix(path.relative(moduleDir, absolutePath));
     const metadata = metadataForContent(absolutePath, kind);
     const title = metadata.title ?? label;
@@ -181,11 +184,11 @@ function buildContentFiles(
                 toPosix(path.relative(modulesRoot, absolutePath)),
               )
             : undefined,
-        href: contentHref(moduleId, slug),
+        href: contentHref(config.id, slug),
         kind,
         label,
         rawUrl:
-          kind === "html" ? rawAssetUrl(moduleId, moduleRelativePath) : undefined,
+          kind === "html" ? rawAssetUrl(config.id, moduleRelativePath) : undefined,
         relativePath,
         slug,
         tags: metadata.tags,
@@ -302,8 +305,8 @@ function buildTree(
       const kind = contentKind(absolutePath);
       if (!kind) return [];
 
-      const slug = routeSlug(relativePath);
       const existingContent = contentByPath?.get(path.resolve(absolutePath));
+      const slug = existingContent?.slug ?? routeSlug(relativePath);
       const createTime = existingContent
         ? existingContent.createTime
         : metadataForContent(absolutePath, kind).createTime;
@@ -312,7 +315,7 @@ function buildTree(
           ...(createTime ? { createTime } : {}),
           href: contentHref(moduleId, slug),
           kind,
-          label: path.basename(entry.name, path.extname(entry.name)),
+          label: existingContent?.label ?? path.basename(entry.name, path.extname(entry.name)),
           slug,
         },
       ];
@@ -407,12 +410,21 @@ function loadModule(
   const { contentDir, excludedPaths, iconPath, index } = validateModulePaths(moduleDir, config);
   const indexPath = index.type === "file" ? index.absolutePath : undefined;
   const scannedContentFiles = buildContentFiles(
-    config.id,
+    config,
     moduleDir,
     contentDir,
     modulesRoot,
     excludedPaths,
   ).sort(newestContentFirst);
+  for (const source of Object.keys(config.htmlRoutes)) {
+    const file = scannedContentFiles.find(candidate => candidate.relativePath === source);
+    if (!file) {
+      throw new Error(`模块 ${config.id} 的 htmlRoutes 找不到已发布页面：${source}`);
+    }
+    if (!file.slug && file.absolutePath !== indexPath) {
+      throw new Error(`模块 ${config.id} 的 htmlRoutes 只能将指定的 index 映射到模块根路径`);
+    }
+  }
   const contentIndexFile = indexPath
     ? scannedContentFiles.find(
         (file) => path.resolve(file.absolutePath) === path.resolve(indexPath),
