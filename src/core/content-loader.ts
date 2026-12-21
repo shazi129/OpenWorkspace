@@ -11,6 +11,7 @@ import {
   readContentMetadata,
 } from "./content-metadata";
 import { resolveWorkspaceRoot } from "./openworkspace-config.mjs";
+import { isInside, resolveInside, resolveModulePaths } from "./module-paths.mjs";
 import {
   DEFAULT_LIST_INDEX,
   parseGlobalConfig,
@@ -56,24 +57,6 @@ function readJson(filePath: string): unknown {
   } catch (error) {
     throw new Error(`无法解析配置文件 ${filePath}`, { cause: error });
   }
-}
-
-function normalizeRelativePath(value: string): string {
-  return value.replace(/^\.([\\/])/, "").replaceAll("\\", "/");
-}
-
-function isInside(basePath: string, targetPath: string): boolean {
-  const relative = path.relative(basePath, targetPath);
-  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
-}
-
-function resolveInside(basePath: string, relativePath: string, label: string): string {
-  const targetPath = path.resolve(basePath, normalizeRelativePath(relativePath));
-  if (!isInside(basePath, targetPath)) {
-    throw new Error(`${label} 超出了允许目录：${relativePath}`);
-  }
-
-  return targetPath;
 }
 
 function toPosix(relativePath: string): string {
@@ -131,19 +114,33 @@ function metadataForContent(
     : { createTime: DEFAULT_CONTENT_CREATE_TIME, tags: [], title: undefined };
 }
 
-export function isContentExcluded(filePath: string, excludedPaths: readonly string[]): boolean {
-  return excludedPaths.some((excludedPath) => isInside(excludedPath, filePath));
+const privateDirectories = new Set(["server", "test", "storage"]);
+
+export function isContentExcluded(
+  filePath: string,
+  excludedPaths: readonly string[],
+  contentDir: string,
+): boolean {
+  if (excludedPaths.some(excluded => isInside(excluded, filePath))) return true;
+  // 只跳过功能直属的私有目录，同名普通文件和更深的资源目录仍公开。
+  const relative = path.relative(contentDir, filePath);
+  if (path.isAbsolute(relative)) return false;
+  const parts = relative.split(path.sep);
+  if (parts.length < 2 || parts[0] === "..") return false;
+  const directory = process.platform === "win32" ? parts[1].toLowerCase() : parts[1];
+  if (!privateDirectories.has(directory)) return false;
+  return parts.length > 2 || statSync(filePath, { throwIfNoEntry: false })?.isDirectory() === true;
 }
 
-function listFiles(directory: string, excludedPaths: readonly string[]): string[] {
+function listFiles(contentDir: string, excludedPaths: readonly string[], directory = contentDir): string[] {
   if (!existsSync(directory)) return [];
 
   return readdirSync(directory, { withFileTypes: true })
     .sort((left, right) => collator.compare(left.name, right.name))
     .flatMap((entry): string[] => {
       const absolutePath = path.join(directory, entry.name);
-      if (entry.isSymbolicLink() || isContentExcluded(absolutePath, excludedPaths)) return [];
-      if (entry.isDirectory()) return listFiles(absolutePath, excludedPaths);
+      if (entry.isSymbolicLink() || isContentExcluded(absolutePath, excludedPaths, contentDir)) return [];
+      if (entry.isDirectory()) return listFiles(contentDir, excludedPaths, absolutePath);
       return entry.isFile() ? [absolutePath] : [];
     });
 }
@@ -273,7 +270,7 @@ function buildTree(
       if (entry.isSymbolicLink()) return [];
 
       const absolutePath = path.join(directory, entry.name);
-      if (isContentExcluded(absolutePath, excludedPaths)) return [];
+      if (isContentExcluded(absolutePath, excludedPaths, contentRoot)) return [];
       const relativePath = toPosix(path.relative(contentRoot, absolutePath));
 
       if (entry.isDirectory()) {
@@ -340,10 +337,7 @@ export function buildContentTree(
 }
 
 function validateModulePaths(moduleDir: string, config: ModuleConfig) {
-  const contentDir = resolveInside(moduleDir, config.contentDir, "contentDir");
-  const excludedPaths = config.exclude.map((entry) =>
-    resolveInside(contentDir, entry, "exclude"),
-  );
+  const { contentDir, excludedPaths, serverEntryPath } = resolveModulePaths(moduleDir, config);
   const iconPath = resolveInside(moduleDir, config.icon, "icon");
   const configuredIndex = config.index ?? (existsSync(path.join(moduleDir, "index.md")) ? "index.md" : DEFAULT_LIST_INDEX);
   const index: ModuleManifest["index"] = typeof configuredIndex === "string"
@@ -355,7 +349,7 @@ function validateModulePaths(moduleDir: string, config: ModuleConfig) {
     ["icon", iconPath],
     ...(indexPath ? [["index", indexPath] as const] : []),
   ] as const) {
-    if (isContentExcluded(target, excludedPaths)) {
+    if (isContentExcluded(target, excludedPaths, contentDir)) {
       throw new Error(`模块 ${config.id} 的 ${label} 命中了 exclude：${target}`);
     }
     if (!existsSync(target)) {
@@ -374,17 +368,8 @@ function validateModulePaths(moduleDir: string, config: ModuleConfig) {
     throw new Error(`模块 ${config.id} 的 index 必须是 Markdown 或 HTML 文件`);
   }
 
-  if (config.runtime === "server" && config.serverEntry) {
-    const serverEntryPath = resolveInside(
-      moduleDir,
-      config.serverEntry,
-      "serverEntry",
-    );
-    if (!existsSync(serverEntryPath) || !statSync(serverEntryPath).isFile()) {
-      throw new Error(
-        `模块 ${config.id} 的 serverEntry 不存在或不是文件：${serverEntryPath}`,
-      );
-    }
+  if (serverEntryPath && !statSync(serverEntryPath, { throwIfNoEntry: false })?.isFile()) {
+    throw new Error(`模块 ${config.id} 的 serverEntry 不存在或不是文件：${serverEntryPath}`);
   }
 
   return { contentDir, excludedPaths, iconPath, index };
@@ -417,6 +402,8 @@ function loadModule(
     excludedPaths,
   ).sort(newestContentFirst);
   for (const source of Object.keys(config.htmlRoutes)) {
+    const target = resolveInside(contentDir, source, "htmlRoutes");
+    if (excludedPaths.some(excluded => isInside(excluded, target))) continue;
     const file = scannedContentFiles.find(candidate => candidate.relativePath === source);
     if (!file) {
       throw new Error(`模块 ${config.id} 的 htmlRoutes 找不到已发布页面：${source}`);

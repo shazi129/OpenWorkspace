@@ -55,7 +55,6 @@ async function loadMarkdownSources(
 ): Promise<void> {
   const projectRoot = fileURLToPath(context.config.root);
   const { modules } = loadSiteManifest(workspaceRoot);
-  const excludedPaths = modules.flatMap((module) => module.excludedPaths);
   const entries = await Promise.all(
     markdownSources(modules).map(async ({ absolutePath, id }) => {
       const contents = await readFile(absolutePath, "utf8");
@@ -67,13 +66,13 @@ async function loadMarkdownSources(
         fileURL: fileUrl,
       });
       // Astro 单独打包正文图片，需要同时检查这些导入。
-      if (excludedPaths.length) {
-        for (const src of rendered.metadata?.imagePaths ?? []) {
-          if (src.startsWith("/")) continue;
-          const url = new URL(src, fileUrl);
-          if (url.protocol === "file:" && isContentExcluded(fileURLToPath(url), excludedPaths)) {
-            throw new Error(`文章 ${id} 引用了被 exclude 排除的图片：${src}`);
-          }
+      for (const src of rendered.metadata?.imagePaths ?? []) {
+        if (src.startsWith("/")) continue;
+        const url = new URL(src, fileUrl);
+        if (url.protocol !== "file:") continue;
+        const imagePath = fileURLToPath(url);
+        if (modules.some(module => isContentExcluded(imagePath, module.excludedPaths, module.absoluteContentDir))) {
+          throw new Error(`文章 ${id} 引用了被 exclude 排除的图片：${src}`);
         }
       }
       const data = await context.parseData({

@@ -13,7 +13,7 @@
 ## 修改原则
 
 - 内容创作和私有模块任务通常只修改当前选中的 `<workspaceRoot>/`。
-- 通用服务宿主修改 `src/server/`；模块业务 API 放在对应模块的 `serverEntry` 或 `<workspaceRoot>/services/`。
+- 通用服务宿主修改 `src/server/`。功能 API 归入 `<contentDir>/<功能名>/server/index.mjs`，兼容已有模块的 `serverEntry`。全局服务归入 `<workspaceRoot>/services/`。
 - 框架功能任务修改 `src/` 并补充或更新 `tests/`。
 - 不直接编辑 `<distRoot>/`、`.astro/` 或 `node_modules/`。
 - 不用生成代码替代通用动态路由。

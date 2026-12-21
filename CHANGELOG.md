@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- 功能目录直属的 `server/`、`test/`、`storage/` 默认不进入静态站点。`exclude` 可整目录停发功能，保留原有 `htmlRoutes` 以便恢复。
+- `runtime: "server"` 模块省略 `serverEntry` 时自动发现各功能的 `server/index.mjs`。整目录停发的功能不会被自动加载。API 宿主也会跳过 `publish: false` 或非公开模块。变更后需重新构建并重启 API。
+
 - HTML 模块首页更新后会使用带有新版本号的 iframe 地址，避免浏览器继续展示已缓存的旧介绍页。
 
 - `openworkspace.config.json` 指定的工作区不存在或不是目录时，自动从框架根目录回退到内置 `workspace/`。

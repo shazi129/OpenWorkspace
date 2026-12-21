@@ -1,5 +1,6 @@
 import {
   existsSync,
+  lstatSync,
   readFileSync,
   readdirSync,
   realpathSync,
@@ -8,21 +9,17 @@ import {
 import { createServer } from "node:http";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { isInside, resolveInside, resolveModulePaths } from "../core/module-paths.mjs";
 
-function resolveInside(basePath, relativePath, label) {
-  const targetPath = path.resolve(basePath, relativePath);
-  const relative = path.relative(basePath, targetPath);
-  if (relative.startsWith("..") || path.isAbsolute(relative)) {
-    throw new Error(`${label} 超出了允许目录：${relativePath}`);
-  }
+function resolveServiceFile(basePath, relativePath, label) {
+  const targetPath = resolveInside(basePath, relativePath, label);
   if (!existsSync(targetPath) || !statSync(targetPath).isFile()) {
     throw new Error(`${label} 不存在或不是文件：${targetPath}`);
   }
 
   const realBasePath = realpathSync(basePath);
   const realTargetPath = realpathSync(targetPath);
-  const realRelative = path.relative(realBasePath, realTargetPath);
-  if (realRelative.startsWith("..") || path.isAbsolute(realRelative)) {
+  if (!isInside(realBasePath, realTargetPath)) {
     throw new Error(`${label} 通过符号链接超出了允许目录：${relativePath}`);
   }
   return realTargetPath;
@@ -54,7 +51,26 @@ function workspaceServiceEntries(workspaceRoot) {
     if (config.id !== entry.name || typeof config.entry !== "string") {
       throw new Error(`服务配置无效：${serviceConfigPath}`);
     }
-    return [resolveInside(serviceRoot, config.entry, `服务 ${config.id} entry`)];
+    return [resolveServiceFile(serviceRoot, config.entry, `服务 ${config.id} entry`)];
+  });
+}
+
+function featureServiceEntries(moduleRoot, contentDir, excludedFeatures) {
+  // 自动发现只经过真实目录，不跟随 contentDir 或其中的符号链接。
+  let dir = moduleRoot;
+  for (const part of path.relative(moduleRoot, contentDir).split(path.sep)) {
+    dir = path.join(dir, part);
+    if (!lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return [];
+  }
+  return readdirSync(contentDir, { withFileTypes: true }).flatMap(feature => {
+    if (!feature.isDirectory()) return [];
+    const root = path.join(contentDir, feature.name);
+    if (excludedFeatures.some(excluded => isInside(excluded, root))) return [];
+    const server = path.join(root, "server");
+    if (!lstatSync(server, { throwIfNoEntry: false })?.isDirectory()) return [];
+    const entry = path.join(server, "index.mjs");
+    if (!lstatSync(entry, { throwIfNoEntry: false })?.isFile()) return [];
+    return [resolveServiceFile(root, "server/index.mjs", `功能 ${feature.name} 服务入口`)];
   });
 }
 
@@ -72,16 +88,19 @@ function moduleServiceEntries(workspaceRoot) {
     if (!config || typeof config !== "object") {
       throw new Error(`模块配置无效：${configPath}`);
     }
-    if (config.runtime !== "server") return [];
-    if (
-      config.id !== entry.name ||
-      typeof config.serverEntry !== "string"
-    ) {
+    const { runtime, publish = true, access = "public" } = config;
+    if (runtime !== "server" || publish !== true || access !== "public") return [];
+    if (config.id !== entry.name) {
       throw new Error(`服务端模块配置无效：${configPath}`);
     }
-    return [
-      resolveInside(moduleRoot, config.serverEntry, `模块 ${config.id} serverEntry`),
-    ];
+    const { contentDir, excludedFeatures, serverEntryPath } = resolveModulePaths(moduleRoot, config);
+    // 旧入口可能自行汇总多个功能，不能和自动发现同时加载。
+    if (config.serverEntry !== undefined) {
+      return serverEntryPath
+        ? [resolveServiceFile(moduleRoot, config.serverEntry, `模块 ${config.id} serverEntry`)]
+        : [];
+    }
+    return featureServiceEntries(moduleRoot, contentDir, excludedFeatures);
   });
 }
 

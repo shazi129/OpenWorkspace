@@ -121,7 +121,6 @@ describe("模块首页", () => {
     createFile(root, "modules/articles/config.json", JSON.stringify({
       id: "articles", title: "文章", index: "content/home/home.html",
       htmlRoutes: { "home/home.html": "", "demo/demo.html": "demo/例子" },
-      exclude: ["demo/server", "demo/test", "demo/storage"],
     }));
     for (const file of ["home/home.html", "demo/demo.html", "demo/server/panel.html",
       "demo/test/example.test.mjs", "demo/storage/private.sqlite"]) {
@@ -136,6 +135,55 @@ describe("模块首页", () => {
     expect(getRawAssetRoutePaths(root).map(route => route.params.path).sort()).toEqual([
       "content/demo/demo.html", "content/home/home.html", "icon.svg",
     ]);
+  });
+
+  it("只有功能目录的直接私有子目录默认不发布，自定义 contentDir 同样生效", () => {
+    const root = createModule();
+    createFile(root, "modules/articles/config.json", JSON.stringify({
+      id: "articles", title: "文章", contentDir: "pages", runtime: "server",
+    }));
+    const pages = path.join(root, "modules/articles/pages");
+    for (const name of ["server", "test", "storage"]) {
+      createFile(pages, `tool/${name}/invalid.md`, "---\ncreate: invalid\n---");
+      createFile(pages, `tool/${name}/nested/private.html`);
+    }
+    const publicPages = ["tool/main.html", "tool/testing/doc.html", "server/article.md"];
+    const visible = [...publicPages, "tool/assets/storage/logo.svg", "other/test", "tool/server.js"];
+    for (const file of visible) createFile(pages, file);
+    const module = loadSiteManifest(root).modules[0];
+    expect(module.contentFiles.map(file => file.relativePath).sort()).toEqual(publicPages.sort());
+    expect(buildContentTree(pages, "articles")).toEqual(module.tree);
+    expect(getRawAssetRoutePaths(root).map(route => route.params.path).sort()).toEqual([
+      "icon.svg", ...visible.filter(file => !file.endsWith(".md")).map(file => "pages/" + file),
+    ].sort());
+  });
+
+  it.each(["./demo/", "demo\\demo.html"])("停发 %s 时允许保留 HTML 映射，恢复时沿用原网址", exclude => {
+    const root = createModule();
+    const config = { id: "articles", title: "文章", htmlRoutes: { "demo/demo.html": "original" } };
+    const save = (exclude: string[]) => createFile(root, "modules/articles/config.json",
+      JSON.stringify({ ...config, exclude }));
+    createFile(root, "modules/articles/content/demo/demo.html");
+    createFile(root, "modules/articles/content/demo/main.js");
+    createFile(root, "modules/articles/content/demo-2/open.html");
+    save([exclude]);
+    const module = loadSiteManifest(root).modules[0];
+    expect(module.tree.map(node => node.slug)).toEqual(["demo-2/open"]);
+    expect(module.contentIndex.map(item => item.href)).toEqual(["/articles/demo-2/open/"]);
+    const assets = getRawAssetRoutePaths(root).map(route => route.params.path);
+    expect(assets).not.toContain("content/demo/demo.html");
+    expect(assets.includes("content/demo/main.js")).toBe(exclude.endsWith(".html"));
+    save([]);
+    expect(getContentRoutePaths(root).map(route => route.props.href)).toContain("/articles/original/");
+  });
+
+  it.each(["icon", "index"])("不能让 %s 公开功能私有目录中的文件", key => {
+    const root = createModule();
+    createFile(root, "modules/articles/config.json", JSON.stringify({
+      id: "articles", title: "文章", [key]: "content/demo/test/fixture.html",
+    }));
+    createFile(root, "modules/articles/content/demo/test/fixture.html");
+    expect(() => loadSiteManifest(root)).toThrow(key);
   });
 
   it("拒绝失效、越界、占用首页或重复的 HTML 路径", () => {

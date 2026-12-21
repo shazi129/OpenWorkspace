@@ -11,7 +11,8 @@
 | `src/server/api-server.mjs` | 通用 HTTP、路由发现、健康检查和错误边界 |
 | `scripts/api-server.mjs` | 读取环境变量并启动宿主 |
 | `<workspaceRoot>/services/<service>/` | 不属于单个页面模块的私有服务 |
-| `<workspaceRoot>/modules/<module>/server/` | 与模块页面内聚的业务 API |
+| `<contentDir>/<功能名>/server/index.mjs` | 自动发现的功能 API |
+| `<workspaceRoot>/modules/<module>/server/` | 可通过 `serverEntry` 指定的模块级入口 |
 | `<workspaceRoot>/storage/` | 数据库、缓存和任务状态；不进入 Git 或 `<distRoot>/` |
 
 ## 服务发现
@@ -26,7 +27,14 @@
 }
 ```
 
-页面模块通过 `config.json` 声明运行模式：
+页面模块在 `config.json` 中设置 `"runtime": "server"` 后，宿主按以下顺序选择服务入口。
+
+1. 跳过 `publish: false` 和非 `public` 模块。`private` 仅控制导航。全局服务仍由自身的 `enabled` 控制。
+2. 使用 [module-paths.mjs](../../../src/core/module-paths.mjs) 解析 `contentDir` 和 `exclude`。排除功能根目录会停用其入口，排除功能内部文件或子目录仅影响静态站点。
+3. 省略 `serverEntry` 时，仅扫描 `<contentDir>/<功能名>/server/index.mjs`。加载前跳过停发功能及符号链接。没有服务入口的功能不会注册路由。
+4. 显式配置 `serverEntry` 时，只加载该入口。若它位于被停发的功能目录内，则不加载任何入口。宿主无法判断自定义汇总入口内部导入的路由归属，按功能停发时应迁移到自动发现。
+
+需要保留旧式模块级入口时可使用以下配置。
 
 ```json
 {
@@ -41,7 +49,7 @@
 
 - `static`：Markdown/HTML 在构建期生成静态页面，默认模式。
 - `client`：页面仍进入 `<distRoot>/`，浏览器执行客户端逻辑。
-- `server`：页面进入 `<distRoot>/`，同时由 `serverEntry` 注册运行时 API。
+- `server` 模块按发布规则生成页面，独立的 API 宿主在启动时加载服务入口。发布范围变化后重新构建页面并重启宿主。
 
 ## 部署
 

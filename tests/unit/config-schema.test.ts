@@ -65,14 +65,11 @@ describe("配置校验", () => {
     ).toThrow();
   });
 
-  it("要求 server 模块提供服务入口", () => {
-    expect(() =>
-      parseModuleConfig({
-        id: "stocks",
-        title: "股票",
-        runtime: "server",
-      }),
-    ).toThrow();
+  it("server 模块可以自动发现入口，其他运行模式不能配置后端", () => {
+    const module = { id: "stocks", title: "股票" };
+    expect(parseModuleConfig({ ...module, runtime: "server" }).serverEntry).toBeUndefined();
+    expect(() => parseModuleConfig({ ...module, serverEntry: "server/index.mjs" }))
+      .toThrow("只有 server 模块可以配置 serverEntry");
 
     expect(
       parseModuleConfig({

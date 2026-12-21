@@ -40,15 +40,18 @@ afterEach(() => {
 });
 
 describe("Workspace Markdown loader", () => {
-  it("已发布文章引用排除目录内的本地图片时报错", async () => {
+  it.each([
+    { exclude: ["图片"], src: "./content/%E5%9B%BE%E7%89%87/封面.png" },
+    { exclude: [], src: "./content/game/storage/封面.png" },
+  ])("已发布文章不能引用私有图片 $src", async ({ exclude, src }) => {
     const workspaceRoot = createWorkspace();
     createFile(workspaceRoot, "modules/articles/config.json", JSON.stringify({
-      id: "articles", title: "文章", exclude: ["图片"],
+      id: "articles", title: "文章", exclude,
     }));
     const context = {
       config: { root: pathToFileURL(`${workspaceRoot}${path.sep}`) },
       renderMarkdown: async () => ({
-        html: "", metadata: { imagePaths: ["./content/%E5%9B%BE%E7%89%87/封面.png"] },
+        html: "", metadata: { imagePaths: [src] },
       }),
       parseData: async () => ({}),
       generateDigest: () => "",

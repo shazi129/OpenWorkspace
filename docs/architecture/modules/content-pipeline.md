@@ -10,6 +10,7 @@
 | --- | --- |
 | `src/core/openworkspace-config.mjs` | 解析工作区、生成目录及输出安全边界 |
 | `src/core/config-schema.ts` | 全局/模块配置 schema、默认值、相对路径格式 |
+| `src/core/module-paths.mjs` | 静态构建与服务宿主共用的模块路径边界、排除范围及显式入口解析 |
 | `src/core/types.ts` | `ContentFile`、`ContentTreeNode`、`ModuleManifest` 等类型 |
 | `src/core/content-loader.ts` | 文件扫描、边界校验、树生成、URL 和静态路由参数 |
 | `src/core/content-metadata.ts` | 解析 `create`、规范化 `tags` 并提供旧文章默认值 |
@@ -62,7 +63,8 @@ Astro 内容集合复用清单中的已发布模块范围，因此 `publish: fal
 ## 不变量
 
 - `WORKSPACE_ROOT` 由 `OPENWORKSPACE_WORKSPACE_ROOT`、根目录 `openworkspace.config.json`、内置 `workspace/` 依次选择；配置文件指向的路径不可用时回退到内置工作区。
-- `services/`、模块 `server/` 和 `storage/` 不参与静态资源扫描。
+- `services/`、模块 `server/` 和 `storage/` 不参与静态资源扫描。功能目录直属的 `server/`、`test/`、`storage/` 由 `isContentExcluded()` 统一过滤，目录树、页面、原始资源、图标、首页和 Markdown 图片使用相同规则。
+- `htmlRoutes` 校验跳过显式 `exclude` 命中的源路径。未被显式排除的缺失页面仍报错。恢复发布时复用原配置。
 - 路径进入清单前必须经过模块边界校验。
 - 符号链接不进入内容或资源路由。
 - `publish: false`、`authenticated` 和 `allowlist` 模块不能生成页面、导航或静态资源。

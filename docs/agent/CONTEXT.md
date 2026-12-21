@@ -20,14 +20,14 @@ OpenWorkspace 是一个由工作空间驱动的个人网站框架。仓库内的
 - 按环境变量、`openworkspace.config.json`、内置 `workspace/` 的优先级选择工作区根目录；配置文件指向的目录不可用时回退到内置工作区，并通过同一配置选择静态生成目录和构建主题。
 - 页面结构样式与主题变量分离；默认 `normal` 保持浅色外观，`dark` 提供深褐背景主题。
 - 从 `<workspaceRoot>/config.json` 和 `<workspaceRoot>/modules/<module>/config.json` 加载站点及模块配置。
-- 模块支持 `static`、`client`、`server` 三种运行模式；服务端模块通过 `serverEntry` 注册 API。
+- 模块支持 `static`、`client`、`server` 三种运行模式。已发布的 `server` 模块自动发现 `<contentDir>/<功能名>/server/index.mjs`，显式 `serverEntry` 优先且独占。
 - `<workspaceRoot>/services/` 提供不属于单个模块的全局私有服务。
 - 使用 Zod 校验配置、模块 ID、访问级别和相对路径。
 - 扫描 Markdown、HTML 及配套资源，生成静态内容和资源路由。
 - 生成模块导航和递归目录树；只有一个内容文件的目录会被折叠。
 - 模块 `order` 支持正数从顶部排序、负数从底部排序，`0` 无效。
 - 模块 `private` 控制是否隐藏工具栏入口，`publish` 控制是否进入静态构建。
-- 模块 `exclude` 按相对于 `contentDir` 的文件或目录路径排除内容及资源。
+- 每个功能直属的 `server/`、`test/`、`storage/` 自动排除在静态构建之外。`exclude` 按相对于 `contentDir` 的文件或目录路径排除内容及资源。整目录排除功能还会停用其自动发现的 API，允许保留 `htmlRoutes`。
 - 目录树支持节点类型图标、展开状态、单行省略、拖动调整宽度和整体收起。
 - 文章支持 `create` 和可为空的 `tags` 元数据；缺少时间时使用 2000-01-01，目录树按文章或目录创建时间从近到远排列。
 - 模块没有根 `index.md` 时自动生成可按标题和标签搜索、分页的内容首页，并输出公开模块 JSON 索引。
@@ -103,7 +103,7 @@ Astro 内容页面         静态资源路由
 - 根配置的 `theme` 默认是 `normal`，只能选择包含 `theme.css` 的合法主题目录；主题切换需要重新构建。
 - 模块可通过 `index` 指定首页文件，或通过 `index.type` 选择 `list`（搜索分页）和 `feed`（滚动加载）。旧值 `generated` 等同于 `list`。省略配置时优先使用根 `index.md`，缺省时使用 `list`。
 - 文件相对路径决定 URL；移动或重命名内容会改变外部链接。
-- `authenticated` 和 `allowlist` 当前只表示“不进入静态构建”，尚未实现登录访问。
+- `authenticated` 和 `allowlist` 模块不参与静态构建和 API 加载，尚未实现登录访问。
 - `private: true` 只隐藏导航，页面仍在 `<distRoot>/` 中，不能用于保护敏感内容。
 - Frontmatter 的 `create` 控制目录树和自动首页排序，缺省为 2000-01-01；`tags` 缺省为空数组；`order` 和 `draft` 已进入 schema，但当前尚未控制排序或发布。
 

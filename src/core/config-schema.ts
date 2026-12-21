@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isConcreteExclusion } from "./module-paths.mjs";
 
 const relativePathSchema = z
   .string()
@@ -6,12 +7,9 @@ const relativePathSchema = z
   .refine((value) => !value.includes("\0"), "路径不能包含空字符")
   .refine((value) => !/^(?:[a-zA-Z]:[\\/]|[\\/])/.test(value), "路径必须是相对路径");
 
-const excludedPathSchema = relativePathSchema
-  .refine((value) => !/^[a-z]:|[*?]/i.test(value), "exclude 需要具体的相对路径")
-  .refine((value) => {
-    const parts = value.split(/[\\/]/);
-    return !parts.includes("..") && parts.some((part) => part !== "" && part !== ".");
-  }, "exclude 必须指向 contentDir 内的文件或子目录");
+const excludedPathSchema = relativePathSchema.refine(
+  isConcreteExclusion, "exclude 必须指向 contentDir 内的具体文件或子目录",
+);
 
 const htmlRouteSchema = z.string().refine(
   (slug) => slug === "" || slug.split("/").every(part => /^[\p{L}\p{M}\p{N}_-]+$/u.test(part)),
@@ -63,13 +61,6 @@ export const moduleConfigSchema = z
   })
   .strict()
   .superRefine((config, context) => {
-    if (config.runtime === "server" && !config.serverEntry) {
-      context.addIssue({
-        code: "custom",
-        message: "runtime 为 server 时必须配置 serverEntry",
-        path: ["serverEntry"],
-      });
-    }
     if (config.runtime !== "server" && config.serverEntry) {
       context.addIssue({
         code: "custom",
