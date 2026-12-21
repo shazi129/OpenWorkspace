@@ -53,7 +53,7 @@ Astro 内容集合复用清单中的已发布模块范围，因此 `publish: fal
 - 根首页映射到模块 URL；`content/` 首页沿用该文件 URL，并作为目录树默认定位。
 - 每个公开发布模块生成 `/openworkspace-index/<module>.json`；自动首页复用同一份内容索引进行搜索、标签筛选和分页。
 - 动态首页通过 `module-feed.ts` 按 `pageSize` 取当前批次。首页和 `/openworkspace-feed/<module>/` 下的静态 HTML 片段复用 `FeedEntries.astro` 渲染正文。其他页面可以单独读取 `latest/`。
-- 其他内容默认去掉扩展名并保留相对目录。模块 `htmlRoutes` 可以为迁移的 HTML 指定原有页面路径。扫描时只匹配已发布文件，目录树和索引复用清单中的页面路径与显示名，资源路由始终使用文件的实际路径。
+- 其他内容默认去掉扩展名并保留相对目录。扫描 HTML 时按相对源路径从 `htmlRoutes` 读取页面路径、从 `htmlLabels` 读取显示名。目录树、页面和索引复用清单中的地址与显示名，资源路由始终使用文件的实际路径。
 - 每个 URL 段独立进行百分号编码。
 - 文件或目录名中的 `#` 保持原始文件名，并在公开 URL 中编码为 `%23`。
 - 当前 Astro 静态路由不能处理文件名中的字面量 `%`；这类内容会导致生产构建失败，应避免用于发布内容路径。
@@ -64,7 +64,7 @@ Astro 内容集合复用清单中的已发布模块范围，因此 `publish: fal
 
 - `WORKSPACE_ROOT` 由 `OPENWORKSPACE_WORKSPACE_ROOT`、根目录 `openworkspace.config.json`、内置 `workspace/` 依次选择；配置文件指向的路径不可用时回退到内置工作区。
 - `services/`、模块 `server/` 和 `storage/` 不参与静态资源扫描。功能目录直属的 `server/`、`test/`、`storage/` 由 `isContentExcluded()` 统一过滤，目录树、页面、原始资源、图标、首页和 Markdown 图片使用相同规则。
-- `htmlRoutes` 校验跳过显式 `exclude` 命中的源路径。未被显式排除的缺失页面仍报错。恢复发布时复用原配置。
+- `htmlRoutes` 和 `htmlLabels` 校验跳过显式 `exclude` 命中的源路径。未被显式排除的缺失页面仍报错。恢复发布时复用原配置。
 - 路径进入清单前必须经过模块边界校验。
 - 符号链接不进入内容或资源路由。
 - `publish: false`、`authenticated` 和 `allowlist` 模块不能生成页面、导航或静态资源。

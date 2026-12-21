@@ -137,6 +137,47 @@ describe("模块首页", () => {
     ]);
   });
 
+  it("HTML 显示名独立于默认及自定义网址，目录树、索引和页面共用名称", () => {
+    const root = createModule();
+    const config = {
+      id: "articles", title: "文章", contentDir: "pages",
+      htmlRoutes: { "tools/demo.html": "original" },
+    };
+    const save = (htmlLabels: Record<string, string>) => createFile(root, "modules/articles/config.json",
+      JSON.stringify({ ...config, htmlLabels }));
+    for (const file of ["tools/demo.html", "extra.htm", "plain.html"]) {
+      createFile(root, "modules/articles/pages/" + file);
+    }
+    save({});
+    const urls = () => getContentRoutePaths(root).map(route => route.props.href).sort();
+    const before = urls();
+    save({ "tools/demo.html": "  中文工具  ", "extra.htm": "附加工具" });
+    const module = loadSiteManifest(root).modules[0];
+    expect(urls()).toEqual(before);
+    for (const [slug, label] of [["original", "中文工具"], ["extra", "附加工具"], ["plain", "plain"]]) {
+      const href = `/articles/${slug}/`;
+      expect(module.tree).toContainEqual(expect.objectContaining({ label, slug, href }));
+      expect(module.contentIndex).toContainEqual(expect.objectContaining({ title: label, href }));
+    }
+    expect(getContentRoutePaths(root).find(route => route.params.slug === "original")?.props).toMatchObject({
+      label: "中文工具", rawUrl: "/openworkspace-assets/articles/pages/tools/demo.html",
+    });
+  });
+
+  it("拒绝空白显示名、非 HTML 文件、缺失或越界的 htmlLabels 路径", () => {
+    const root = createModule();
+    createFile(root, "modules/articles/content/demo.html");
+    createFile(root, "modules/articles/content/doc.md");
+    for (const htmlLabels of [
+      { "demo.html": "   " }, { "doc.md": "文档" }, { "missing.html": "缺失" }, { "../hidden.html": "越界" },
+    ]) {
+      createFile(root, "modules/articles/config.json", JSON.stringify({
+        id: "articles", title: "文章", htmlLabels,
+      }));
+      expect(() => loadSiteManifest(root)).toThrow("htmlLabels");
+    }
+  });
+
   it("只有功能目录的直接私有子目录默认不发布，自定义 contentDir 同样生效", () => {
     const root = createModule();
     createFile(root, "modules/articles/config.json", JSON.stringify({
@@ -160,7 +201,10 @@ describe("模块首页", () => {
 
   it.each(["./demo/", "demo\\demo.html"])("停发 %s 时允许保留 HTML 映射，恢复时沿用原网址", exclude => {
     const root = createModule();
-    const config = { id: "articles", title: "文章", htmlRoutes: { "demo/demo.html": "original" } };
+    const config = {
+      id: "articles", title: "文章", htmlRoutes: { "demo/demo.html": "original" },
+      htmlLabels: { "demo/demo.html": "示例工具" },
+    };
     const save = (exclude: string[]) => createFile(root, "modules/articles/config.json",
       JSON.stringify({ ...config, exclude }));
     createFile(root, "modules/articles/content/demo/demo.html");
@@ -175,6 +219,9 @@ describe("模块首页", () => {
     expect(assets.includes("content/demo/main.js")).toBe(exclude.endsWith(".html"));
     save([]);
     expect(getContentRoutePaths(root).map(route => route.props.href)).toContain("/articles/original/");
+    expect(loadSiteManifest(root).modules[0].tree).toContainEqual(
+      expect.objectContaining({ label: "示例工具", href: "/articles/original/" }),
+    );
   });
 
   it.each(["icon", "index"])("不能让 %s 公开功能私有目录中的文件", key => {

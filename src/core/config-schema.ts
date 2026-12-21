@@ -11,6 +11,7 @@ const excludedPathSchema = relativePathSchema.refine(
   isConcreteExclusion, "exclude 必须指向 contentDir 内的具体文件或子目录",
 );
 
+const htmlSourceSchema = relativePathSchema.regex(/\.html?$/i);
 const htmlRouteSchema = z.string().refine(
   (slug) => slug === "" || slug.split("/").every(part => /^[\p{L}\p{M}\p{N}_-]+$/u.test(part)),
   "HTML 页面路径须由文字、数字、下划线或连字符组成，用 / 分隔，首页可留空",
@@ -51,7 +52,8 @@ export const moduleConfigSchema = z
     icon: relativePathSchema.default("./icon.svg"),
     contentDir: relativePathSchema.default("./content"),
     exclude: z.array(excludedPathSchema).default([]),
-    htmlRoutes: z.record(relativePathSchema.regex(/\.html?$/i), htmlRouteSchema).default({}),
+    htmlRoutes: z.record(htmlSourceSchema, htmlRouteSchema).default({}),
+    htmlLabels: z.record(htmlSourceSchema, z.string().trim().min(1)).default({}),
     showDirectoryTree: z.boolean().default(false),
     htmlLayout: z.enum(["workspace", "standalone"]).default("workspace"),
     index: z.union([relativePathSchema, generatedIndexSchema]).optional(),

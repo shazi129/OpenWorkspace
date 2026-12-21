@@ -1,7 +1,7 @@
 # 模块自动索引首页
 
 - Status: Implemented
-- Updated: 2026-12-14
+- Updated: 2026-12-21
 
 ## 目标
 
@@ -19,7 +19,7 @@
 5. 自动首页只写入 `<distRoot>/`，不能在工作区中创建或覆盖源文件。
 6. 每个公开发布模块在 `/openworkspace-index/<module>.json` 生成索引；记录包含 `title`、`href`、`kind`、`create` 和 `tags`，不包含正文。
 7. `publish: false`、`authenticated` 和 `allowlist` 模块不生成页面或索引；`private: true` 仍属于公开发布内容。
-8. Markdown 标题优先读取 Frontmatter `title`，缺少时使用文件名；HTML 使用文件名。
+8. Markdown 标题优先读取 Frontmatter `title`，缺少时使用文件名。HTML 与目录树共用显示名，优先取 `htmlLabels`，缺省时沿用映射路径末段、模块根首页标题或文件名。
 9. Markdown 缺少或留空 `create` 时使用 `2000-01-01T00:00:00.000Z`；HTML 使用同一默认时间。
 10. `tags` 支持逗号分隔字符串、字符串数组、缺省值和空值；缺少或留空时规范化为空数组，HTML 默认没有标签。
 11. 首页先按 `create` 倒序排列，时间相同时按标题排序。

@@ -164,9 +164,10 @@ function buildContentFiles(
     }
     const route = config.htmlRoutes[relativePath];
     const slug = route ?? routeSlug(relativePath);
-    const label = route === undefined
+    const defaultLabel = route === undefined
       ? path.basename(relativePath, path.extname(relativePath))
       : path.posix.basename(route) || config.title;
+    const label = config.htmlLabels[relativePath] ?? defaultLabel;
     const moduleRelativePath = toPosix(path.relative(moduleDir, absolutePath));
     const metadata = metadataForContent(absolutePath, kind);
     const title = metadata.title ?? label;
@@ -401,15 +402,17 @@ function loadModule(
     modulesRoot,
     excludedPaths,
   ).sort(newestContentFirst);
-  for (const source of Object.keys(config.htmlRoutes)) {
-    const target = resolveInside(contentDir, source, "htmlRoutes");
-    if (excludedPaths.some(excluded => isInside(excluded, target))) continue;
-    const file = scannedContentFiles.find(candidate => candidate.relativePath === source);
-    if (!file) {
-      throw new Error(`模块 ${config.id} 的 htmlRoutes 找不到已发布页面：${source}`);
-    }
-    if (!file.slug && file.absolutePath !== indexPath) {
-      throw new Error(`模块 ${config.id} 的 htmlRoutes 只能将指定的 index 映射到模块根路径`);
+  for (const field of ["htmlRoutes", "htmlLabels"] as const) {
+    for (const source of Object.keys(config[field])) {
+      const target = resolveInside(contentDir, source, field);
+      if (excludedPaths.some(excluded => isInside(excluded, target))) continue;
+      const file = scannedContentFiles.find(candidate => candidate.relativePath === source);
+      if (!file) {
+        throw new Error(`模块 ${config.id} 的 ${field} 找不到已发布页面：${source}`);
+      }
+      if (field === "htmlRoutes" && !file.slug && file.absolutePath !== indexPath) {
+        throw new Error(`模块 ${config.id} 的 htmlRoutes 只能将指定的 index 映射到模块根路径`);
+      }
     }
   }
   const contentIndexFile = indexPath
