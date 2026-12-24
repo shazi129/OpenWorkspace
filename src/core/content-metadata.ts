@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { load } from "js-yaml";
+import { fromHtml } from "hast-util-from-html";
 
 export const DEFAULT_CONTENT_CREATE_TIME = "2000-01-01T00:00:00.000Z";
 
@@ -7,6 +8,7 @@ export interface ContentMetadata {
   createTime: string;
   tags: string[];
   title?: string;
+  description?: string;
 }
 
 const frontmatterPattern =
@@ -82,9 +84,36 @@ export function readContentMetadata(filePath: string): ContentMetadata {
     return {
       createTime: normalizeCreateTime(data.create, filePath),
       tags: normalizeContentTags(data.tags),
+      ...(typeof data.description === "string" ? { description: data.description.trim() } : {}),
       ...(typeof data.title === "string" ? { title: data.title.trim() } : {}),
     };
   } catch (error) {
     throw new Error(`Markdown 元数据无效：${filePath}`, { cause: error });
   }
+}
+
+export function readHtmlMetadata(filePath: string): ContentMetadata {
+  const source = readFileSync(filePath, "utf8");
+  const end = source.search(/<\/head\s*>/i);
+  const document = fromHtml(end < 0 ? source : source.slice(0, end));
+  const html = document.children.find(node => node.type === "element" && node.tagName === "html");
+  const head = html?.type === "element" && html.children.find(node => node.type === "element" && node.tagName === "head");
+  let title: string | undefined;
+  const meta = new Map<string, string>();
+  if (head && head.type === "element") {
+    for (const node of head.children) {
+      if (node.type !== "element") continue;
+      if (node.tagName === "title") {
+        title = node.children.map(child => child.type === "text" ? child.value : "").join("").trim() || undefined;
+      }
+      if (node.tagName === "meta" && typeof node.properties.name === "string") {
+        meta.set(node.properties.name.toLowerCase(), String(node.properties.content ?? "").trim());
+      }
+    }
+  }
+  return {
+    title, description: meta.get("description"),
+    createTime: normalizeCreateTime(meta.get("create"), filePath),
+    tags: normalizeContentTags(meta.get("keywords")),
+  };
 }

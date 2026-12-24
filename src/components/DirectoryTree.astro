@@ -8,14 +8,18 @@ interface Props {
 }
 
 const { currentSlug, nodes } = Astro.props;
+function containsPage(node: ContentTreeNode): boolean {
+  return node.kind === "directory"
+    ? Boolean(node.children?.some(containsPage))
+    : node.slug === currentSlug;
+}
 ---
 
 <ul class="directory-list">
   {
     nodes.map((node) => {
       if (node.kind === "directory") {
-        const containsCurrent =
-          currentSlug === node.slug || currentSlug.startsWith(`${node.slug}/`);
+        const containsCurrent = containsPage(node);
 
         return (
           <li class="directory-node">

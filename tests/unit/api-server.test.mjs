@@ -57,6 +57,16 @@ afterEach(async () => {
 });
 
 describe("API 服务宿主", () => {
+  it("在分类下只发现同名入口的功能，跳过停发的分类、功能和测试目录", async () => {
+    const site = createServerModule({ routeMode: "feature", exclude: ["停用", "开发/隐藏", "开发/工具/时间/server"] });
+    for (const key of ["开发/工具/时间", "开发/隐藏", "停用/旧版", "开发/工具/时间/test/假入口"]) {
+      site.entry("content/" + key, key.endsWith("时间") ? "/api/time" : undefined);
+      writeFileSync(path.join(site.moduleRoot, "content", key, path.basename(key) + ".html"), "test");
+    }
+    site.entry("content/开发");
+    expect((await site.load()).map(route => route.path)).toEqual(["/api/time"]);
+  });
+
   it("按功能自动发现 API，整目录停发和恢复生效，文件排除只影响静态资源", async () => {
     const config = { contentDir: "./custom/pages", private: true };
     const site = createServerModule({

@@ -3,6 +3,7 @@ import { getEntry, render } from "astro:content";
 import type { MarkdownHeading } from "astro";
 import ArticleToc from "../../components/ArticleToc.astro";
 import GeneratedModuleIndex from "../../components/GeneratedModuleIndex.astro";
+import CatalogIndex from "../../components/CatalogIndex.astro";
 import FeedIndex from "../../components/FeedIndex.astro";
 import FeedBody from "../../components/FeedBody.astro";
 import { getFeedBatch } from "../../core/module-feed";
@@ -69,6 +70,8 @@ if (route.kind === "markdown") {
   {
     homeIndex?.type === "feed" ? (
       <FeedIndex title={activeModule.title} batch={getFeedBatch(activeModule, homeIndex.pageSize)} />
+    ) : homeIndex?.type === "catalog" ? (
+      <CatalogIndex activeModule={activeModule} />
     ) : homeIndex?.type === "list" ? (
       <GeneratedModuleIndex
         entries={activeModule.contentIndex}

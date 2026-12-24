@@ -4,6 +4,8 @@ export type ContentKind = "markdown" | "html";
 
 export interface ContentFile {
   absolutePath: string;
+  iconUrl?: string;
+  description?: string;
   createTime: string;
   entryId?: string;
   href: string;
@@ -18,6 +20,7 @@ export interface ContentFile {
 
 export interface ContentIndexEntry {
   create: string;
+  description?: string;
   href: string;
   kind: ContentKind;
   tags: string[];
@@ -35,6 +38,7 @@ export interface ContentTreeNode {
 
 export interface ModuleManifest extends Omit<ModuleConfig, "index"> {
   excludedPaths: string[];
+  featureRoots: string[];
   absoluteContentDir: string;
   absoluteModuleDir: string;
   contentFiles: ContentFile[];

@@ -21,7 +21,7 @@ export const DEFAULT_LIST_INDEX = { type: "list", pageSize: 20 } as const;
 
 const generatedIndexSchema = z
   .object({
-    type: z.enum(["list", "feed", "generated"]).transform(type => type === "generated" ? "list" : type),
+    type: z.enum(["list", "feed", "catalog", "generated"]).transform(type => type === "generated" ? "list" : type),
     pageSize: z.number().int().min(1).max(100).default(DEFAULT_LIST_INDEX.pageSize),
   })
   .strict();
@@ -51,6 +51,8 @@ export const moduleConfigSchema = z
     publish: z.boolean().default(true),
     icon: relativePathSchema.default("./icon.svg"),
     contentDir: relativePathSchema.default("./content"),
+    routeMode: z.enum(["path", "feature"]).default("path"),
+    collapseMode: z.enum(["single", "matching"]).optional(),
     exclude: z.array(excludedPathSchema).default([]),
     htmlRoutes: z.record(htmlSourceSchema, htmlRouteSchema).default({}),
     htmlLabels: z.record(htmlSourceSchema, z.string().trim().min(1)).default({}),

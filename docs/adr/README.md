@@ -17,6 +17,7 @@ ADR 记录重要且不能仅从当前代码理解的设计决定。精确修改�
 - [ADR-0005：可配置工作区与生成目录](0005-configurable-workspace-root.md)
 - [ADR-0006：构建期主题与结构样式分离](0006-build-time-theme-selection.md)
 - [ADR-0007：按功能目录控制静态发布和 API 发现](0007-feature-publication.md)
+- [ADR-0008：分类与功能网址分离](0008-feature-categories.md)
 
 ## 模板
 

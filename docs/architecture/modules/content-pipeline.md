@@ -53,7 +53,8 @@ Astro 内容集合复用清单中的已发布模块范围，因此 `publish: fal
 - 根首页映射到模块 URL；`content/` 首页沿用该文件 URL，并作为目录树默认定位。
 - 每个公开发布模块生成 `/openworkspace-index/<module>.json`；自动首页复用同一份内容索引进行搜索、标签筛选和分页。
 - 动态首页通过 `module-feed.ts` 按 `pageSize` 取当前批次。首页和 `/openworkspace-feed/<module>/` 下的静态 HTML 片段复用 `FeedEntries.astro` 渲染正文。其他页面可以单独读取 `latest/`。
-- 其他内容默认去掉扩展名并保留相对目录。扫描 HTML 时按相对源路径从 `htmlRoutes` 读取页面路径、从 `htmlLabels` 读取显示名。目录树、页面和索引复用清单中的地址与显示名，资源路由始终使用文件的实际路径。
+- 其他内容默认去掉扩展名并保留相对目录。扫描 HTML 时按相对源路径从 `htmlRoutes` 读取页面路径、从 `htmlLabels` 读取显示名。目录树、页面和索引复用清单中的地址与显示名。
+- `feature` 模式由 `module-paths.mjs` 发现同名 HTML 入口、记录私有目录并校验标识唯一性。`content-loader.ts` 以功能标识作为默认页面路径，用同一映射生成 iframe 和静态资源路径，省略功能前面的分类层级。Markdown 仍使用物理路径。详见 [ADR-0008](../../adr/0008-feature-categories.md)。
 - 每个 URL 段独立进行百分号编码。
 - 文件或目录名中的 `#` 保持原始文件名，并在公开 URL 中编码为 `%23`。
 - 当前 Astro 静态路由不能处理文件名中的字面量 `%`；这类内容会导致生产构建失败，应避免用于发布内容路径。

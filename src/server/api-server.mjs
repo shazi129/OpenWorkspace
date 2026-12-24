@@ -55,22 +55,22 @@ function workspaceServiceEntries(workspaceRoot) {
   });
 }
 
-function featureServiceEntries(moduleRoot, contentDir, excludedFeatures) {
+function featureServiceEntries(moduleRoot, contentDir, excludedFeatures, featureRoots) {
   // 自动发现只经过真实目录，不跟随 contentDir 或其中的符号链接。
   let dir = moduleRoot;
   for (const part of path.relative(moduleRoot, contentDir).split(path.sep)) {
     dir = path.join(dir, part);
     if (!lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return [];
   }
-  return readdirSync(contentDir, { withFileTypes: true }).flatMap(feature => {
-    if (!feature.isDirectory()) return [];
-    const root = path.join(contentDir, feature.name);
+  const roots = featureRoots ?? readdirSync(contentDir, { withFileTypes: true })
+    .filter(feature => feature.isDirectory()).map(feature => path.join(contentDir, feature.name));
+  return roots.flatMap(root => {
     if (excludedFeatures.some(excluded => isInside(excluded, root))) return [];
     const server = path.join(root, "server");
     if (!lstatSync(server, { throwIfNoEntry: false })?.isDirectory()) return [];
     const entry = path.join(server, "index.mjs");
     if (!lstatSync(entry, { throwIfNoEntry: false })?.isFile()) return [];
-    return [resolveServiceFile(root, "server/index.mjs", `功能 ${feature.name} 服务入口`)];
+    return [resolveServiceFile(root, "server/index.mjs", `功能 ${path.basename(root)} 服务入口`)];
   });
 }
 
@@ -93,14 +93,14 @@ function moduleServiceEntries(workspaceRoot) {
     if (config.id !== entry.name) {
       throw new Error(`服务端模块配置无效：${configPath}`);
     }
-    const { contentDir, excludedFeatures, serverEntryPath } = resolveModulePaths(moduleRoot, config);
+    const { contentDir, excludedFeatures, serverEntryPath, featureRoots } = resolveModulePaths(moduleRoot, config);
     // 旧入口可能自行汇总多个功能，不能和自动发现同时加载。
     if (config.serverEntry !== undefined) {
       return serverEntryPath
         ? [resolveServiceFile(moduleRoot, config.serverEntry, `模块 ${config.id} serverEntry`)]
         : [];
     }
-    return featureServiceEntries(moduleRoot, contentDir, excludedFeatures);
+    return featureServiceEntries(moduleRoot, contentDir, excludedFeatures, featureRoots);
   });
 }
 

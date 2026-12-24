@@ -12,6 +12,8 @@
 
 ## 行为要求
 
+`index.type: "catalog"` 显式启用可搜索分类首页，覆盖模块根 `index.md`。复用目录树分组，不显示空分类。搜索标题、简介、分类和标签。`feature` 模式读取 HTML 的 `title`、`meta[name=description]`、`meta[name=keywords]` 及 `meta[name=create]`，显式 `htmlLabels` 优先。Markdown 的简介取自 Frontmatter。索引仅在有简介时追加 `description`。下文 HTML 默认值适用于未提供元数据的页面。
+
 1. 模块 `index` 为字符串时，继续使用相对于模块目录的 Markdown 或 HTML 首页。
 2. 模块未配置 `index` 且根目录存在 `index.md` 时，继续使用该文件。
 3. 模块未配置 `index` 且根目录不存在 `index.md` 时，在模块根 URL 自动生成索引首页。

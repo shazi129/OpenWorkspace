@@ -31,7 +31,7 @@
 
 1. 跳过 `publish: false` 和非 `public` 模块。`private` 仅控制导航。全局服务仍由自身的 `enabled` 控制。
 2. 使用 [module-paths.mjs](../../../src/core/module-paths.mjs) 解析 `contentDir` 和 `exclude`。排除功能根目录会停用其入口，排除功能内部文件或子目录仅影响静态站点。
-3. 省略 `serverEntry` 时，仅扫描 `<contentDir>/<功能名>/server/index.mjs`。加载前跳过停发功能及符号链接。没有服务入口的功能不会注册路由。
+3. 省略 `serverEntry` 时，默认扫描 `<contentDir>/<功能名>/server/index.mjs`。`routeMode: "feature"` 使用与构建共用的功能根目录清单，在每个同名 HTML 入口旁查找 `server/index.mjs`。跳过停发分类、停发功能及符号链接。
 4. 显式配置 `serverEntry` 时，只加载该入口。若它位于被停发的功能目录内，则不加载任何入口。宿主无法判断自定义汇总入口内部导入的路由归属，按功能停发时应迁移到自动发现。
 
 需要保留旧式模块级入口时可使用以下配置。

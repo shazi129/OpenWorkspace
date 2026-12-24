@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   existsSync,
+  lstatSync,
   readFileSync,
   readdirSync,
   statSync,
@@ -9,6 +10,8 @@ import path from "node:path";
 import {
   DEFAULT_CONTENT_CREATE_TIME,
   readContentMetadata,
+  readHtmlMetadata,
+  type ContentMetadata,
 } from "./content-metadata";
 import { resolveWorkspaceRoot } from "./openworkspace-config.mjs";
 import { isInside, resolveInside, resolveModulePaths } from "./module-paths.mjs";
@@ -108,10 +111,11 @@ function contentKind(filePath: string): ContentFile["kind"] | undefined {
 function metadataForContent(
   absolutePath: string,
   kind: ContentFile["kind"],
-) {
+  feature = false,
+): ContentMetadata {
   return kind === "markdown"
     ? readContentMetadata(absolutePath)
-    : { createTime: DEFAULT_CONTENT_CREATE_TIME, tags: [], title: undefined };
+    : feature ? readHtmlMetadata(absolutePath) : { createTime: DEFAULT_CONTENT_CREATE_TIME, tags: [] };
 }
 
 const privateDirectories = new Set(["server", "test", "storage"]);
@@ -145,12 +149,20 @@ function listFiles(contentDir: string, excludedPaths: readonly string[], directo
     });
 }
 
+// Keep iframe URLs and relative asset references stable when moving a feature.
+function assetPath(moduleDir: string, contentDir: string, roots: readonly string[], file: string) {
+  const root = roots.find(dir => isInside(dir, file));
+  return toPosix(path.relative(moduleDir, root
+    ? path.join(contentDir, path.basename(root), path.relative(root, file)) : file));
+}
+
 function buildContentFiles(
   config: ModuleConfig,
   moduleDir: string,
   contentDir: string,
   modulesRoot: string,
   excludedPaths: readonly string[],
+  featureRoots: string[],
 ): ContentFile[] {
   return listFiles(contentDir, excludedPaths).flatMap((absolutePath) => {
     const kind = contentKind(absolutePath);
@@ -163,19 +175,27 @@ function buildContentFiles(
       );
     }
     const route = config.htmlRoutes[relativePath];
-    const slug = route ?? routeSlug(relativePath);
+    const base = path.parse(absolutePath);
+    const entry = kind === "html" && featureRoots.includes(base.dir) && base.name === path.basename(base.dir);
+    const slug = route ?? (entry ? base.name : routeSlug(relativePath));
     const defaultLabel = route === undefined
       ? path.basename(relativePath, path.extname(relativePath))
       : path.posix.basename(route) || config.title;
-    const label = config.htmlLabels[relativePath] ?? defaultLabel;
-    const moduleRelativePath = toPosix(path.relative(moduleDir, absolutePath));
-    const metadata = metadataForContent(absolutePath, kind);
-    const title = metadata.title ?? label;
+    const metadata = metadataForContent(absolutePath, kind, config.routeMode === "feature");
+    const title = config.htmlLabels[relativePath] ?? metadata.title ?? defaultLabel;
+    const label = kind === "html" ? title : defaultLabel;
+    const moduleRelativePath = assetPath(moduleDir, contentDir, featureRoots, absolutePath);
+    const icon = path.join(base.dir, "icon.svg");
+    const iconUrl = entry && lstatSync(icon, { throwIfNoEntry: false })?.isFile()
+      && !isContentExcluded(icon, excludedPaths, contentDir)
+      ? rawAssetUrl(config.id, path.posix.join(path.posix.dirname(moduleRelativePath), "icon.svg")) : undefined;
 
     return [
       {
         absolutePath,
         createTime: metadata.createTime,
+        description: metadata.description,
+        iconUrl,
         entryId:
           kind === "markdown"
             ? stripContentExtension(
@@ -232,8 +252,8 @@ function newestContentFirst(left: ContentFile, right: ContentFile): number {
   return Date.parse(right.createTime) - Date.parse(left.createTime) || collator.compare(left.title, right.title);
 }
 
-function toIndexEntry({ createTime, href, kind, tags, title }: ContentFile): ContentIndexEntry {
-  return { create: createTime, href, kind, tags, title };
+function toIndexEntry({ createTime, description, href, kind, tags, title }: ContentFile): ContentIndexEntry {
+  return { create: createTime, href, kind, tags, title, ...(description ? { description } : {}) };
 }
 
 function earliestCreateTime(nodes: ContentTreeNode[]): string | undefined {
@@ -265,6 +285,7 @@ function buildTree(
   contentRoot: string,
   excludedPaths: readonly string[],
   contentByPath?: ReadonlyMap<string, ContentFile>,
+  collapseMode: "single" | "matching" = "single",
 ): ContentTreeNode[] {
   const nodes = readdirSync(directory, { withFileTypes: true })
     .flatMap((entry): ContentTreeNode[] => {
@@ -281,9 +302,15 @@ function buildTree(
           contentRoot,
           excludedPaths,
           contentByPath,
+          collapseMode,
         );
         if (children.length === 1 && children[0].kind !== "directory") {
-          return children;
+          if (collapseMode === "single") return children;
+          // Match the physical file, even when its title or public slug differs.
+          const matching = readdirSync(absolutePath, { withFileTypes: true }).some(child =>
+            child.isFile() && contentKind(child.name) && path.parse(child.name).name === entry.name &&
+            !isContentExcluded(path.join(absolutePath, child.name), excludedPaths, contentRoot));
+          if (matching) return children;
         }
 
         const createTime = earliestCreateTime(children);
@@ -327,6 +354,7 @@ export function buildContentTree(
   moduleId: string,
   contentFiles?: readonly ContentFile[],
   excludedPaths: readonly string[] = [],
+  collapseMode: "single" | "matching" = "single",
 ): ContentTreeNode[] {
   if (!existsSync(contentRoot)) return [];
   const contentByPath = contentFiles
@@ -334,11 +362,11 @@ export function buildContentTree(
         contentFiles.map((file) => [path.resolve(file.absolutePath), file]),
       )
     : undefined;
-  return buildTree(contentRoot, moduleId, contentRoot, excludedPaths, contentByPath);
+  return buildTree(contentRoot, moduleId, contentRoot, excludedPaths, contentByPath, collapseMode);
 }
 
 function validateModulePaths(moduleDir: string, config: ModuleConfig) {
-  const { contentDir, excludedPaths, serverEntryPath } = resolveModulePaths(moduleDir, config);
+  const { contentDir, excludedPaths, serverEntryPath, featureRoots = [] } = resolveModulePaths(moduleDir, config);
   const iconPath = resolveInside(moduleDir, config.icon, "icon");
   const configuredIndex = config.index ?? (existsSync(path.join(moduleDir, "index.md")) ? "index.md" : DEFAULT_LIST_INDEX);
   const index: ModuleManifest["index"] = typeof configuredIndex === "string"
@@ -373,7 +401,7 @@ function validateModulePaths(moduleDir: string, config: ModuleConfig) {
     throw new Error(`模块 ${config.id} 的 serverEntry 不存在或不是文件：${serverEntryPath}`);
   }
 
-  return { contentDir, excludedPaths, iconPath, index };
+  return { contentDir, excludedPaths, iconPath, index, featureRoots };
 }
 
 function loadModule(
@@ -393,7 +421,7 @@ function loadModule(
   // 仍属于可通过 URL 访问的公开静态内容。
   if (!config.publish || config.access !== "public") return undefined;
 
-  const { contentDir, excludedPaths, iconPath, index } = validateModulePaths(moduleDir, config);
+  const { contentDir, excludedPaths, iconPath, index, featureRoots } = validateModulePaths(moduleDir, config);
   const indexPath = index.type === "file" ? index.absolutePath : undefined;
   const scannedContentFiles = buildContentFiles(
     config,
@@ -401,6 +429,7 @@ function loadModule(
     contentDir,
     modulesRoot,
     excludedPaths,
+    featureRoots,
   ).sort(newestContentFirst);
   for (const field of ["htmlRoutes", "htmlLabels"] as const) {
     for (const source of Object.keys(config[field])) {
@@ -444,6 +473,7 @@ function loadModule(
     ...config,
     absoluteContentDir: contentDir,
     absoluteModuleDir: moduleDir,
+    featureRoots,
     excludedPaths,
     contentFiles,
     contentIndex: scannedContentFiles.map(toIndexEntry),
@@ -451,7 +481,8 @@ function loadModule(
     iconUrl: rawAssetUrl(config.id, iconRelativePath),
     index,
     indexSlug: indexFile?.slug ?? "",
-    tree: buildContentTree(contentDir, config.id, scannedContentFiles, excludedPaths),
+    tree: buildContentTree(contentDir, config.id, scannedContentFiles, excludedPaths,
+      config.collapseMode ?? (config.routeMode === "feature" ? "matching" : "single")),
   };
 }
 
@@ -581,10 +612,11 @@ export function getRawAssetRoutePaths(workspaceRoot = WORKSPACE_ROOT) {
       ),
     ];
 
+    const emitted = new Set<string>();
     return [...new Set(assetPaths)].map((absolutePath) => {
-      const relativePath = toPosix(
-        path.relative(module.absoluteModuleDir, absolutePath),
-      );
+      const relativePath = assetPath(module.absoluteModuleDir, module.absoluteContentDir, module.featureRoots, absolutePath);
+      if (emitted.has(relativePath)) throw new Error(`模块 ${module.id} 存在重复资源路径：${relativePath}`);
+      emitted.add(relativePath);
       return {
         params: {
           module: module.id,

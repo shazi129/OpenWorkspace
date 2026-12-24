@@ -31,6 +31,64 @@ afterEach(() => {
   }
 });
 
+describe("功能分类", () => {
+  function workspace() {
+    const root = createContentRoot();
+    createFile(root, "config.json", JSON.stringify({ defaultModule: "tools" }));
+    createFile(root, "modules/tools/icon.svg");
+    createFile(root, "modules/tools/config.json", JSON.stringify({
+      id: "tools", title: "工具", routeMode: "feature", index: { type: "catalog" },
+      exclude: ["未发布", "计算机/旧版"],
+    }));
+    return root;
+  }
+  it("保留单子项分类、读取元数据，移动不影响短链接与资源路径", () => {
+    for (const group of ["计算机", "开发/数据"]) {
+      const root = workspace();
+      const prefix = "modules/tools/content/";
+      const dir = prefix + group + "/demo/";
+      createFile(root, dir + "demo.html", `<head><title>A &amp; B</title>
+        <meta name="keywords" content="JSON，开发, JSON">
+        <meta content="内容说明" name="description">
+        <meta name="create" content="2026-01-02T08:00:00+08:00"></head>`);
+      createFile(root, dir + "js/main.js");
+      createFile(root, dir + "server/index.mjs");
+      createFile(root, dir + "storage/private.sqlite");
+      createFile(root, dir + "test/index.html");
+      createFile(root, prefix + "计算机/旧版/旧版.html");
+      createFile(root, prefix + "未发布/工具/demo/demo.html");
+      const module = loadSiteManifest(root).modules[0];
+      expect(module.index.type).toBe("catalog");
+      expect(module.contentIndex).toEqual([{
+        kind: "html", href: "/tools/demo/", title: "A & B", tags: ["JSON", "开发"],
+        description: "内容说明", create: "2026-01-02T00:00:00.000Z",
+      }]);
+      let nodes = module.tree;
+      for (const category of group.split("/")) {
+        expect(nodes).toMatchObject([{ kind: "directory", label: category }]);
+        nodes = nodes[0].children!;
+      }
+      expect(nodes).toMatchObject([{ kind: "html", label: "A & B", slug: "demo" }]);
+      expect(module.contentFiles[0].rawUrl).toBe("/openworkspace-assets/tools/content/demo/demo.html");
+      expect(getRawAssetRoutePaths(root).map(r => r.params.path).sort()).toEqual([
+        "content/demo/demo.html", "content/demo/js/main.js", "icon.svg",
+      ]);
+    }
+  });
+  it("同名 Markdown 包仅折叠最后一层，并保持原路径", () => {
+    const root = workspace();
+    createFile(root, "modules/tools/content/分类/文章/文章.md", "---\ntitle: 标题\ndescription: 摘要\n---\n正文");
+    const module = loadSiteManifest(root).modules[0];
+    expect(module.tree).toMatchObject([{ label: "分类", children: [{ slug: "分类/文章/文章" }] }]);
+    expect(module.contentIndex[0]).toMatchObject({ title: "标题", description: "摘要" });
+  });
+  it("跨分类禁止重复功能标识", () => {
+    const root = workspace();
+    for (const category of ["一", "二"]) createFile(root, `modules/tools/content/${category}/a/a.html`);
+    expect(() => loadSiteManifest(root)).toThrow("功能标识重复");
+  });
+});
+
 describe("内容目录树", () => {
   it("省略只包含一个内容文件的目录", () => {
     const root = createContentRoot();
